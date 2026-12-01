@@ -12,7 +12,7 @@ namespace Antjam.Core
     /// <summary>Oyun akışı: giriş (göle düşüş) → keşif / tasarım / uçuş → final sinematiği.</summary>
     public class GameManager : MonoBehaviour
     {
-        public enum State { Intro, Play, Designing, Paused, Ending }
+        public enum State { Intro, Play, Designing, Paused, Ending, Trading }
 
         [Header("Referanslar")]
         public KiwiController kiwi;
@@ -25,7 +25,9 @@ namespace Antjam.Core
         public Material wingMaterial;
 
         [Header("Ayarlar")]
-        public float introDropHeight = 95f;
+        [Tooltip("Menüdeki dalıştan devam: kiwi bu yükseklikten hızla göle düşer")]
+        public float introFallHeight = 60f;
+        public float introFallSpeed = 22f;
         public float exitHeight = 214f;
         public string menuScene = "MainMenu";
 
@@ -40,11 +42,131 @@ namespace Antjam.Core
         void Start()
         {
             Time.timeScale = 1f;
+            StylePostFX.Install();
+            Level.LowPolyProps.ReplaceLegacyProps(); // sahnedeki eski küre-ağaçlar → çam, Ledge altı → köşeli kaya
             Checkpoint = startBench != null ? startBench : Workbench.All.OrderBy(w => w.order).FirstOrDefault();
             kiwi.HardImpact += s => { cameraRig.Shake(Mathf.Clamp(s * 0.02f, 0.1f, 0.5f)); };
             kiwi.WingsBrokeEvent += () => hud.ShowMessage("Kanatların kırıldı!  [R] son tezgâha dön", 5f);
             kiwi.Splashed += () => cameraRig.Shake(0.3f);
+
+            // Kiwi çukuru: diğer kiwiler + tepeden düşenler
+            var colony = KiwiColony.Create(player1VisualPrefab, FindAnyObjectByType<PitGenerator>());
+            colony.FirstMeet += () => hud.ShowSubtitle("Bir dakika... Buraya düşen tek kiwi ben değilim!", 4f);
+            colony.Landed += (at, water, count, isPlayer) =>
+            {
+                if (isPlayer)
+                {
+                    hud.ShowToast($"Çukura yeni biri düştü: SEN · Çukurdaki kiwi: {count}", 3.5f);
+                    return;
+                }
+                // Dalga oyuncuya ulaşınca kamera hafifçe sarsılır; tüm çukur yeni geleni duyar
+                float dist = Vector3.Distance(at, kiwi.transform.position);
+                StartCoroutine(ShakeLater(dist / RippleEffect.WaveSpeed, Mathf.Lerp(0.22f, 0.05f, Mathf.InverseLerp(5f, 80f, dist))));
+                hud.ShowToast($"Yeni bir kiwi düştü · Çukurdaki kiwi: {count}", 3f);
+            };
+
+            // Oyuncunun kendi düşüşü de dalga yaratır ve tüm kiwiler duyar
+            kiwi.Splashed += () =>
+            {
+                Vector3 p = kiwi.transform.position;
+                colony.OnLanded(null, new Vector3(p.x, Lake.SurfaceY, p.z), true);
+            };
+            kiwi.HardImpact += speed =>
+            {
+                if (speed > 12f && kiwi.CurrentMode != KiwiController.Mode.Water)
+                    colony.OnLanded(null, kiwi.transform.position + Vector3.down * 0.36f, false);
+            };
+
+            SetupSurvival(colony);
             StartCoroutine(Intro());
+        }
+
+        // ------------------------------------------------------------ Hayatta kalma
+        Survival.Inventory inventory;
+        Survival.TradeUI tradeUI;
+        Survival.Interactable holdTarget;
+        float holdTime;
+        bool shownGatherHelp;
+
+        void SetupSurvival(KiwiColony colony)
+        {
+            inventory = GetComponent<Survival.Inventory>();
+            if (inventory == null) inventory = gameObject.AddComponent<Survival.Inventory>();
+            tradeUI = GetComponent<Survival.TradeUI>();
+            if (tradeUI == null) tradeUI = gameObject.AddComponent<Survival.TradeUI>();
+
+            var pit = FindAnyObjectByType<PitGenerator>();
+            var resources = Survival.ResourceField.Create(pit);
+
+            // Her tezgâhta bir Usta Kiwi
+            foreach (var wb in Workbench.All)
+                if (wb.GetComponentInChildren<Survival.CraftsmanKiwi>() == null && player1VisualPrefab != null)
+                    Survival.CraftsmanKiwi.Spawn(player1VisualPrefab, wb);
+
+            colony.wingMaterial = wingMaterial;
+            colony.AirBonk += at => { hud.FloatText(at, "BONK!", true); };
+            colony.MinuteArrival += n => hud.ShowToast("Dakika başı: yukarıdan yeni bir kiwi geliyor!", 3f);
+
+            kiwi.Bonked += (at, speed) =>
+            {
+                hud.FloatText(at, "BONK!", true);
+                cameraRig.Shake(Mathf.Clamp(speed * 0.03f, 0.15f, 0.5f));
+            };
+
+            Survival.RandomEvents.Create(colony, resources, (title, sub) => hud.ShowBanner(title, sub));
+        }
+
+        /// <summary>Kaynak toplandı (Harvestable çağırır)</summary>
+        public void OnHarvested(Survival.Harvestable h, int amount)
+        {
+            hud.FloatText(h.Point + Vector3.up * 0.5f, $"+{amount} {Survival.Inventory.Name(h.ResourceType)}");
+        }
+
+        public void OpenTrade(Survival.KiwiTrader trader)
+        {
+            CurrentState = State.Trading;
+            kiwi.SetFrozen(true);
+            tradeUI.Open(trader, () =>
+            {
+                kiwi.SetFrozen(false);
+                CurrentState = State.Play;
+            });
+        }
+
+        /// <summary>Yerdeyken en yakın etkileşimi (ağaç, hurda, saz, takas) yönetir. Tezgâh ayrıca ele alınır.</summary>
+        void UpdateInteraction()
+        {
+            hud.HoldProgress = 0f;
+            if (kiwi.CurrentMode != KiwiController.Mode.Ground && kiwi.CurrentMode != KiwiController.Mode.Water) { holdTarget = null; return; }
+
+            var target = Survival.Interactable.Nearest(kiwi.transform.position);
+            if (target != holdTarget) { holdTarget = target; holdTime = 0f; }
+            if (target == null) return;
+
+            hud.Prompt = target.Prompt;
+            if (target.HoldTime <= 0f)
+            {
+                if (Input.GetKeyDown(KeyCode.E)) target.Interact(this);
+                return;
+            }
+            if (Input.GetKey(KeyCode.E))
+            {
+                // Kiwi işe yönelir
+                Vector3 to = target.Point - kiwi.transform.position;
+                if (to.sqrMagnitude > 0.01f) kiwi.SetYaw(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+                holdTime += Time.deltaTime;
+                float p = Mathf.Clamp01(holdTime / target.HoldTime);
+                target.OnHold(p);
+                hud.HoldProgress = p;
+                if (p >= 1f) { target.Interact(this); holdTime = 0f; }
+            }
+            else holdTime = 0f;
+        }
+
+        IEnumerator ShakeLater(float delay, float amount)
+        {
+            yield return new WaitForSeconds(delay);
+            if (CurrentState == State.Play) cameraRig.Shake(amount);
         }
 
         // ------------------------------------------------------------ Intro
@@ -53,19 +175,24 @@ namespace Antjam.Core
             CurrentState = State.Intro;
             kiwi.EquipWings(null);
             Vector3 lake = Lake.Instance != null ? Lake.Instance.transform.position : Vector3.zero;
-            kiwi.Teleport(lake + Vector3.up * introDropHeight + Vector3.right * 3f, 0f);
+            // Menüdeki dalışın devamı: siyahtan açıl, kamera arkadan-üstten takip, kiwi başaşağı hızla göle
+            hud.SetFade(1f);
+            StartCoroutine(hud.FadeTo(0f, 0.35f));
+            const float introYaw = 35f;
+            kiwi.Teleport(lake + Vector3.up * introFallHeight, introYaw); // gölün tam ortasına, girdabın gözüne
             kiwi.SetScripted(true);
-            kiwi.Body.linearVelocity = Vector3.down * 6f;
+            Vector3 flatFwd = Quaternion.Euler(0, introYaw, 0) * Vector3.forward;
+            kiwi.Body.linearVelocity = Vector3.down * introFallSpeed;
+            kiwi.SetScriptedRotation(Quaternion.LookRotation(Vector3.down, flatFwd));
             cameraRig.SetMode(CameraRig.Mode.Intro);
 
-            hud.ShowSubtitle("Girdap kanatlarımı paramparça etti...", 3.5f);
+            hud.ShowSubtitle("Girdap kanatlarımı paramparça etti...", 2.2f);
             float t = 0f;
-            bool second = false;
             while (!Lake.IsInWater(kiwi.transform.position))
             {
                 t += Time.deltaTime;
-                if (!second && t > 3.6f) { hud.ShowSubtitle("...ve beni çukurun en dibine savurdu.", 3.5f); second = true; }
-                kiwi.SetScriptedRotation(Quaternion.Euler(t * 200f, t * 90f, t * 130f));
+                // Başaşağı dalış, rüzgârda çırpınma
+                kiwi.SetScriptedRotation(Quaternion.LookRotation(Vector3.down, flatFwd) * Quaternion.Euler(Mathf.Sin(t * 7f) * 12f, Mathf.Sin(t * 5f) * 10f, t * 160f));
                 if (skipIntro)
                 {
                     skipIntro = false;
@@ -79,7 +206,7 @@ namespace Antjam.Core
             kiwi.SetScripted(false);
             cameraRig.SetMode(CameraRig.Mode.Follow);
             CurrentState = State.Play;
-            hud.ShowSubtitle("Brr. En azından suya düştüm.", 3f);
+            hud.ShowSubtitle("...ve beni çukurun dibine savurdu. Brr. En azından suya düştüm.", 3.5f);
             hud.ShowMessage("Kıyıya yüz  —  W/A/S/D", 6f);
         }
 
@@ -124,19 +251,23 @@ namespace Antjam.Core
             }
 
             var near = Workbench.Nearest(kiwi.transform.position);
-            if (near != null)
+            if (near != null && kiwi.CurrentMode == KiwiController.Mode.Ground)
             {
-                if (kiwi.CurrentMode == KiwiController.Mode.Ground)
-                {
-                    hud.Prompt = kiwi.Design == null ? "[E]  Kanat tasarla" : "[E]  Kanadı yeniden tasarla / onar";
-                    if (Input.GetKeyDown(KeyCode.E)) OpenDesigner();
-                }
+                hud.HoldProgress = 0f;
+                hud.Prompt = kiwi.Design == null ? "[E]  Usta Kiwi ile kanat yap" : "[E]  Kanadı yeniden yap / onar";
+                if (Input.GetKeyDown(KeyCode.E)) OpenDesigner(near);
             }
+            else UpdateInteraction();
 
             if (!leftWater && kiwi.CurrentMode == KiwiController.Mode.Ground)
             {
                 leftWater = true;
-                if (kiwi.Design == null) hud.ShowMessage("Eski çalışma tezgâhını bul", 5f);
+                if (kiwi.Design == null) hud.ShowMessage("Kanat için malzeme lazım: ağaç kes, hurda topla, sazdan lif çek.\nSonra tezgâhtaki Usta Kiwi'ye git.", 7f);
+            }
+            if (!shownGatherHelp && holdTarget != null)
+            {
+                shownGatherHelp = true;
+                hud.ShowMessage("Diğer kiwilerle de takas yapabilirsin — yanlarına gidip E'ye bas.", 5f);
             }
 
             if (Input.GetKeyDown(KeyCode.R) && Checkpoint != null) Respawn();
@@ -151,8 +282,10 @@ namespace Antjam.Core
         }
 
         // ------------------------------------------------------------ Tasarım
-        void OpenDesigner()
+        void OpenDesigner(Workbench bench)
         {
+            var usta = bench != null ? bench.GetComponentInChildren<Survival.CraftsmanKiwi>() : null;
+            if (usta != null) usta.SayGreeting();
             CurrentState = State.Designing;
             kiwi.SetFrozen(true);
             cameraRig.SetMode(CameraRig.Mode.Designer);
@@ -167,13 +300,28 @@ namespace Antjam.Core
             kiwi.EquipWings(d);
             cameraRig.SetMode(CameraRig.Mode.Follow);
             CurrentState = State.Play;
-            hud.ShowMessage("Kanatlar takıldı!  Space ile zıpla ve havalan", 5f);
+            hud.ShowMessage("Kanatlar takıldı!  Shift ile koş, hızlanınca Space ile havalan", 6f);
         }
 
         void OnCancelDesign()
         {
             kiwi.SetFrozen(false);
-            if (kiwi.Design != null) kiwi.RepairWings(); else kiwi.PreviewWings(null);
+            if (kiwi.Design != null && (kiwi.WingsBroken || kiwi.WingHP < kiwi.Stats.maxHP - 0.5f))
+            {
+                // Onarım bedava değil: 1 odun + 1 kumaş
+                if (inventory != null && inventory.TrySpend(1, 0, 1))
+                {
+                    kiwi.RepairWings();
+                    hud.ShowMessage("Usta kanadını onardı  (-1 Odun, -1 Kumaş)", 3.5f);
+                }
+                else
+                {
+                    kiwi.RefreshWingVisual();
+                    hud.ShowMessage("Onarım için 1 odun + 1 kumaş lazım", 3.5f);
+                }
+            }
+            else if (kiwi.Design != null) kiwi.RefreshWingVisual();
+            else kiwi.PreviewWings(null);
             cameraRig.SetMode(CameraRig.Mode.Follow);
             CurrentState = State.Play;
         }
@@ -181,8 +329,7 @@ namespace Antjam.Core
         public void Respawn()
         {
             if (Checkpoint == null) return;
-            kiwi.Teleport(Checkpoint.SpawnPosition, Checkpoint.SpawnYaw);
-            kiwi.RepairWings();
+            kiwi.Teleport(Checkpoint.SpawnPosition, Checkpoint.SpawnYaw); // onarım tezgâhta, malzemeyle
             cameraRig.SetMode(CameraRig.Mode.Follow);
             hud.ShowMessage("Son tezgâha döndün", 2.5f);
         }

@@ -66,12 +66,67 @@ namespace Antjam.UI
         public static void Rect(Rect r, Color c)
         {
             var old = GUI.color;
-            GUI.color = c;
+            GUI.color = c * old; // dıştaki solma (alpha) korunur
             GUI.DrawTexture(r, White);
             GUI.color = old;
         }
 
         public static void PanelBox(Rect r) => Rect(r, Panel);
+
+        /// <summary>Kiwi kırmızısı: arayüzde sadece "sen" ve önemli anlar için.</summary>
+        public static readonly Color KiwiRed = new Color(0.9f, 0.1f, 0.08f);
+
+        /// <summary>Köşeleri yuvarlatılmış dolu dikdörtgen.</summary>
+        public static void Round(Rect r, Color c, float radius)
+        {
+            radius = Mathf.Min(radius, Mathf.Min(r.width, r.height) * 0.5f);
+            // Renkli DrawTexture GUI.color'ı yok sayar; solma efektleri için elle çarp
+            GUI.DrawTexture(r, White, ScaleMode.StretchToFill, true, 0f, c * GUI.color, 0f, radius);
+        }
+
+        /// <summary>Yuvarlatılmış çerçeve (halka).</summary>
+        public static void RoundFrame(Rect r, Color c, float radius, float width)
+        {
+            radius = Mathf.Min(radius, Mathf.Min(r.width, r.height) * 0.5f);
+            GUI.DrawTexture(r, White, ScaleMode.StretchToFill, true, 0f, c * GUI.color, width, radius);
+        }
+
+        public static void Circle(Vector2 center, float radius, Color c)
+            => Round(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), c, radius);
+
+        public static void Ring(Vector2 center, float radius, Color c, float width)
+            => RoundFrame(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), c, radius, width);
+
+        /// <summary>Gölgeli yazı, renk ve boyut verilerek (stil kopyalanmadan geçici değiştirilir).</summary>
+        public static void Print(Rect r, string text, GUIStyle style, Color color, bool shadow = true)
+        {
+            var c = style.normal.textColor;
+            if (shadow)
+            {
+                style.normal.textColor = new Color(0, 0, 0, 0.75f * color.a);
+                GUI.Label(new Rect(r.x + 2, r.y + 3, r.width, r.height), text, style);
+            }
+            style.normal.textColor = color;
+            GUI.Label(r, text, style);
+            style.normal.textColor = c;
+        }
+
+        /// <summary>Klavye tuşu görünümü (beyaz tuş, siyah harf). fill: alttan dolan kırmızı (basılı tutma).</summary>
+        public static void KeyCap(Rect r, string key, float fill = 0f)
+        {
+            Round(new Rect(r.x, r.y + 5, r.width, r.height), new Color(0, 0, 0, 0.55f), 10);
+            Round(r, new Color(0.95f, 0.95f, 0.95f), 10);
+            if (fill > 0f)
+            {
+                float h = r.height * Mathf.Clamp01(fill);
+                Round(new Rect(r.x, r.yMax - h, r.width, h), KiwiRed, 10);
+            }
+            var st = keyStyle ?? (keyStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold });
+            st.fontSize = Mathf.RoundToInt(r.height * (key.Length > 2 ? 0.36f : 0.5f));
+            st.normal.textColor = fill > 0.5f ? Color.white : new Color(0.08f, 0.08f, 0.08f);
+            GUI.Label(r, key, st);
+        }
+        static GUIStyle keyStyle;
 
         public static void Line(Vector2 a, Vector2 b, Color c, float width)
         {

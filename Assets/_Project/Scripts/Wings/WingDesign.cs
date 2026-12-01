@@ -61,6 +61,19 @@ namespace Antjam.Wings
 
         public WingStats Compute(float bodyMass) => WingStats.Compute(this, bodyMass);
 
+        /// <summary>m² başına malzeme birimi (iki kanadın toplam alanı üzerinden)</summary>
+        public const float UnitsPerSquareMeter = 6f;
+
+        /// <summary>Bu kanadı yapmanın maliyeti: alan × materyal oranı. Oranı %5'in altındaki materyal bedava.</summary>
+        public void Cost(out int wood, out int metal, out int fabric)
+        {
+            float area = PolygonUtil.Area(GetPolygon()) * 2f;
+            int Units(float frac) => frac < 0.05f ? 0 : Mathf.Max(1, Mathf.CeilToInt(area * frac * UnitsPerSquareMeter));
+            wood = Units(this.wood);
+            metal = Units(this.metal);
+            fabric = Units(this.fabric);
+        }
+
         // ---------------- Hazır şablonlar ----------------
         public static WingDesign Default() => new WingDesign
         {
