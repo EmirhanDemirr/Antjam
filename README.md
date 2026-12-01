@@ -46,8 +46,9 @@ Ana menüde **AYARLAR** butonu, oyun içinde **Esc → Ayarlar**. Ayarlar açık
 | Bölüm | Ayarlar |
 |---|---|
 | Ses | Ana ses, müzik, efektler, rüzgâr |
-| Kontrol | Fare hassasiyeti (0,5–8, varsayılan 3), Y eksenini ters çevir, fareyle nişan (F2 ile aynı ayar) |
-| Görüntü | Çözünürlük ve tam ekran ("Görüntüyü uygula" ile, sadece build'de etkili), grafik kalitesi, VSync |
+| Fare | Hassasiyet (0,5–8, varsayılan 3), Y eksenini ters çevir, fareyle nişan (F2 ile aynı ayar) |
+
+Şimdilik bilerek basit tutuldu (ses + fare); görüntü ayarları sonra eklenebilir.
 
 Değerler `PlayerPrefs`'te (`antjam.settings.*`) saklanır ve her sahne açılışında kendiliğinden uygulanır; sahneye bir şey eklemek gerekmez.
 Kod: `Assets/_Project/Scripts/UI/SettingsMenu.cs` (statik, IMGUI). Çizmek için `UIKit.Begin()` sonrası `SettingsMenu.Draw()`, açmak için `SettingsMenu.Open()`.
