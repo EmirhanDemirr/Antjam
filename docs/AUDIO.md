@@ -14,7 +14,10 @@ adımında sese bildirir. `KiwiController`, `Main.unity` ve prefab'lar değişme
 - Prototipin `WindAudio` bileşenini çalışırken **kapatır** (iki rüzgâr üst üste çalmasın diye). Dosya duruyor;
   silmek isterseniz sahne sahibi kaldırabilir.
 
-**Oyun henüz yapmadığı için köprünün kendiliğinden tetikledikleri** (`FlightAudioSettings` > "Oyun henüz çağırmıyorsa"):
+Not: sonic burst ve near miss artık oyunda var (`docs/MOVES.md`, `KiwiMoves`); sesleri oradan çağrılıyor ve aşağıdaki
+yedek tetikleme kendiliğinden devre dışı kalıyor. `KiwiMoves` kapatılırsa yeniden devreye girer.
+
+**Oyun çağırmıyorsa köprünün kendiliğinden tetikledikleri** (`FlightAudioSettings` > "Oyun henüz çağırmıyorsa"):
 
 | Ses | Köprü şimdilik nasıl tetikliyor | Oyun mekaniği gelince |
 |---|---|---|
@@ -169,5 +172,5 @@ da 32-33 m/s, buna 5-6 saniyede ulaşılıyor. Köprünün sonic eşikleri buna 
 yeniden kurulma 22 m/s. Uçuş dengesi değişirse `FlightAudioSettings`'ten ayarlanır.
 
 Henüz kulakla ayarlanmadı; seviyeler ölçümle dengelendi. Klavyeyle gerçek bir oynanışta denenmedi.
-Falcon strike, boost ve combo'nun oyunda karşılığı yok: yalnızca çağrıları ve test panelindeki düğmeleri var.
+Falcon strike, boost (rüzgâr halkası) ve combo artık oyunda: `docs/MOVES.md`.
 Projede henüz ses dosyası yok: müziğin tamamı ve istenirse seslerin kayıt sürümleri bekleniyor.

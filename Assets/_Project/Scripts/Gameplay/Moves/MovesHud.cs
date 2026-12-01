@@ -1,0 +1,126 @@
+using Antjam.Flight;
+using UnityEngine;
+
+namespace Antjam.Moves
+{
+    /// <summary>
+    /// What the moves show on screen: the speed bar with the sonic mark, the combo counter and its timer, the name
+    /// of the last move, the flash of a burst. Drawn on top of the game's own HUD, in its 1920x1080 frame.
+    /// </summary>
+    public sealed class MovesHud : MonoBehaviour
+    {
+        KiwiMoves _moves;
+        KiwiMovesSettings _settings;
+        string _popup;
+        float _popupTime = -10f, _comboPunch;
+        GUIStyle _big, _small, _popupStyle;
+        Texture2D _white;
+
+        void Start()
+        {
+            _moves = GetComponent<KiwiMoves>();
+            _settings = KiwiMovesSettings.Get();
+            _white = Texture2D.whiteTexture;
+            if (_moves == null) return;
+            _moves.MoveDone += OnMove;
+            _moves.ComboLost += OnComboLost;
+        }
+
+        void OnDestroy()
+        {
+            if (_moves == null) return;
+            _moves.MoveDone -= OnMove;
+            _moves.ComboLost -= OnComboLost;
+        }
+
+        void OnMove(string move, int combo)
+        {
+            if (move == "SHOCKWAVE" && _popup == "SONIC BURST" && Time.unscaledTime - _popupTime < 1f) { _comboPunch = 1f; return; }
+            _popup = move == "SONIC BURST" ? "SONIC BURST" : move;
+            _popupTime = Time.unscaledTime;
+            _comboPunch = 1f;
+        }
+
+        void OnComboLost() { _popup = null; }
+
+        void OnGUI()
+        {
+            if (_moves == null || Event.current.type != EventType.Repaint) return;
+            // 1080 units high whatever the window; as wide as the window is, so nothing falls off a narrow screen
+            const float H = 1080f;
+            float scale = Screen.height / H;
+            float W = Screen.width / scale;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            if (_big == null)
+            {
+                _big = new GUIStyle(GUI.skin.label) { fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+                _small = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                _popupStyle = new GUIStyle(GUI.skin.label) { fontSize = 46, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            }
+            var kiwi = _moves.Kiwi;
+            bool flying = kiwi != null && kiwi.CurrentMode == KiwiController.Mode.Air && kiwi.HasWings && kiwi.InputEnabled;
+
+            if (flying && _settings.sonicEnabled)
+            {
+                // speed bar, bottom centre: fills towards the sonic mark
+                float full = _settings.sonicSpeed * 1.15f;
+                float k = Mathf.Clamp01(_moves.Airspeed / full), mark = _settings.sonicSpeed / full;
+                var bar = new Rect(W * 0.5f - 200f, H - 52f, 400f, 14f);
+                Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(0f, 0f, 0f, 0.45f));
+                float charge = _moves.SonicCharge;
+                Color fill = !_moves.SonicArmed ? new Color(0.6f, 0.6f, 0.6f, 0.8f)
+                    : Color.Lerp(new Color(0.55f, 1f, 0.9f, 0.9f), Color.white, charge * (0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * (10f + 30f * charge))));
+                Fill(new Rect(bar.x, bar.y, bar.width * k, bar.height), fill);
+                Fill(new Rect(bar.x + bar.width * mark - 2f, bar.y - 8f, 4f, bar.height + 16f), Color.white);
+                int percent = Mathf.RoundToInt(_moves.Airspeed / _settings.sonicSpeed * 100f);
+                _small.alignment = TextAnchor.MiddleRight;
+                Shadowed(new Rect(bar.x - 190f, bar.y - 9f, 176f, 32f), _moves.SonicArmed ? "HIZ " + Mathf.Min(percent, 100) + "%" : "SONIC", _small, new Color(1f, 1f, 1f, 0.9f));
+            }
+
+            if (_moves.Combo > 0)
+            {
+                _comboPunch = Mathf.MoveTowards(_comboPunch, 0f, Time.unscaledDeltaTime * 4f);
+                int size = Mathf.RoundToInt(64f * (1f + 0.35f * _comboPunch));
+                _big.fontSize = size;
+                var r = new Rect(W - 400f, 300f, 350f, 110f);
+                Shadowed(r, "x" + _moves.Combo, _big, Color.Lerp(new Color(0.55f, 1f, 0.9f), Color.white, _comboPunch));
+                var timer = new Rect(W - 290f, 412f, 240f, 8f);
+                Fill(timer, new Color(0f, 0f, 0f, 0.45f));
+                Fill(new Rect(timer.x + timer.width * (1f - _moves.ComboTimeLeft01), timer.y, timer.width * _moves.ComboTimeLeft01, timer.height), new Color(1f, 1f, 1f, 0.9f));
+            }
+
+            float age = Time.unscaledTime - _popupTime;
+            if (_popup != null && age < 1.3f)
+            {
+                float a = age < 0.1f ? age / 0.1f : 1f - Mathf.InverseLerp(0.8f, 1.3f, age);
+                float grow = 1f + 0.25f * Mathf.Clamp01(1f - age / 0.15f);
+                _popupStyle.fontSize = Mathf.RoundToInt((_popup == "SONIC BURST" ? 72f : 44f) * grow);
+                Shadowed(new Rect(W * 0.5f - 600f, 190f, 1200f, 100f), _popup, _popupStyle, new Color(1f, 1f, 1f, a));
+            }
+
+            if (MovesFx.FlashAlpha > 0.003f)
+            {
+                GUI.matrix = Matrix4x4.identity;
+                Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(1f, 1f, 1f, MovesFx.FlashAlpha));
+            }
+        }
+
+        void Fill(Rect rect, Color color)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, _white);
+            GUI.color = old;
+        }
+
+        static void Shadowed(Rect rect, string text, GUIStyle style, Color color)
+        {
+            var old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, color.a * 0.6f);
+            GUI.Label(new Rect(rect.x + 3f, rect.y + 3f, rect.width, rect.height), text, style);
+            GUI.color = color;
+            GUI.Label(rect, text, style);
+            GUI.color = old;
+        }
+    }
+}
