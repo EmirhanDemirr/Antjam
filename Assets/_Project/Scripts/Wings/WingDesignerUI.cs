@@ -58,8 +58,25 @@ namespace Antjam.Wings
             else if ((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) && valid) Equip();
         }
 
+        bool Affordable(out int w, out int m, out int f)
+        {
+            design.Cost(out w, out m, out f);
+            var inv = Survival.Inventory.Instance;
+            return inv == null || inv.Has(w, m, f);
+        }
+
         void Equip()
         {
+            // Malzeme harcanır; yetmezse Usta söylenir
+            design.Cost(out int w, out int m, out int f);
+            var inv = Survival.Inventory.Instance;
+            var usta = Survival.CraftsmanKiwi.Current;
+            if (inv != null && !inv.TrySpend(w, m, f))
+            {
+                if (usta != null) usta.SayNotEnough();
+                return;
+            }
+            if (usta != null) usta.SayBuilt();
             Close();
             onEquip?.Invoke(design.Clone());
         }
@@ -91,6 +108,19 @@ namespace Antjam.Wings
 
             DrawMaterials(new Rect(70, 880, 900, 150));
             DrawStatsPanel(new Rect(1030, 40, 520, 1000));
+            DrawCraftsman(new Rect(1580, 40, 310, 230));
+        }
+
+        static void DrawCraftsman(Rect r)
+        {
+            var usta = Survival.CraftsmanKiwi.Current;
+            if (usta == null) return;
+            UIKit.PanelBox(r);
+            UIKit.Rect(new Rect(r.x, r.y, 6, r.height), new Color(0.78f, 0.07f, 0.06f));
+            GUI.Label(new Rect(r.x + 20, r.y + 12, r.width - 30, 34), "USTA KIWI", UIKit.Label);
+            var st = new GUIStyle(UIKit.Small) { fontStyle = FontStyle.Italic };
+            st.normal.textColor = UIKit.Text;
+            GUI.Label(new Rect(r.x + 20, r.y + 52, r.width - 34, r.height - 60), "“" + usta.Line + "”", st);
         }
 
         void Apply(WingDesign d)
@@ -166,11 +196,32 @@ namespace Antjam.Wings
                 GUI.Label(new Rect(x, y, w, 40), "! " + invalidReason, UIKit.Label);
                 UIKit.Label.normal.textColor = old;
             }
+            // Maliyet ve envanter
+            bool afford = Affordable(out int cw, out int cm, out int cf);
+            var inv = Survival.Inventory.Instance;
+            y = r.y + 680;
+            GUI.Label(new Rect(x, y, w, 32), "Malzeme  (gereken / sende)", UIKit.Label);
+            y += 38;
+            CostRow(ref y, x, w, "Odun", cw, inv != null ? inv.Get(Survival.Resource.Wood) : 99);
+            CostRow(ref y, x, w, "Metal", cm, inv != null ? inv.Get(Survival.Resource.Metal) : 99);
+            CostRow(ref y, x, w, "Kumaş", cf, inv != null ? inv.Get(Survival.Resource.Fabric) : 99);
+
             y = r.yMax - 150;
-            GUI.enabled = valid;
-            if (GUI.Button(new Rect(x, y, w, 64), "TAK VE UÇ  (Enter)", UIKit.Button)) Equip();
+            GUI.enabled = valid && afford;
+            if (GUI.Button(new Rect(x, y, w, 64), afford ? "YAP VE TAK  (Enter)" : "MALZEME YETERSİZ", UIKit.Button)) Equip();
             GUI.enabled = true;
             if (GUI.Button(new Rect(x, y + 76, w, 50), "Vazgeç  (Esc)", UIKit.Button)) { Close(); onCancel?.Invoke(); }
+        }
+
+        static void CostRow(ref float y, float x, float w, string name, int need, int have)
+        {
+            bool ok = have >= need;
+            var st = new GUIStyle(UIKit.Small);
+            st.normal.textColor = ok ? UIKit.Text : UIKit.Warning;
+            GUI.Label(new Rect(x, y, w, 30), name, st);
+            var right = new GUIStyle(st) { alignment = TextAnchor.UpperRight, fontStyle = ok ? FontStyle.Normal : FontStyle.Bold };
+            GUI.Label(new Rect(x, y, w, 30), need == 0 ? "—" : $"{need} / {have}{(ok ? "" : "  !")}", right);
+            y += 30;
         }
 
         static void StatRow(ref float y, float x, float w, string name, float v, Color c)

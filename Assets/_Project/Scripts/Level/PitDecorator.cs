@@ -97,44 +97,53 @@ namespace Antjam.Level
             GameObject PickTree() => treePrefabs[rnd.Next(treePrefabs.Length)];
             float RH(Vector2 range) => R(range.x, range.y);
 
-            if (realTrees)
+            // Kütüphane modeli varsa o, yoksa prosedürel low-poly çam
+            Vector2 floorH = lib != null ? lib.floorTreeHeight : new Vector2(7f, 14f);
+            Vector2 rimH = lib != null ? lib.rimTreeHeight : new Vector2(8f, 16f);
+            Vector2 wallH = lib != null ? lib.wallTreeHeight : new Vector2(4f, 8f);
+            void Tree(Vector3 p, Quaternion rot, float h, bool alignBase)
             {
-                // Taban: kıyı ile duvar arası koru
-                for (int i = 0; i < N(60); i++)
+                if (realTrees)
                 {
-                    float a = R(0, Mathf.PI * 2), r = R(lakeR + 7f, floorEdge - 1f);
+                    Core.ArtLibrary.SpawnTree(PickTree(), parent, p, rot, h, true, treeFlags, alignBase);
+                    return;
+                }
+                LowPolyPine.Get(rnd.Next(LowPolyPine.Variants), out var trunk, out var leaf);
+                Vector3 s = Vector3.one * h;
+                Add(trunk, m.wood, p + rot * Vector3.down * 0.15f, rot, s, true);
+                Add(leaf, m.foliage, p + rot * Vector3.down * 0.15f, rot, s, false);
+            }
+
+            // Taban: kıyı ile duvar arası çam ormanı (kümeler halinde)
+            for (int c = 0; c < N(14); c++)
+            {
+                float ca = R(0, Mathf.PI * 2), cr = R(lakeR + 9f, floorEdge - 2f);
+                int count = rnd.Next(3, 8);
+                for (int i = 0; i < count; i++)
+                {
+                    float a = ca + R(-0.12f, 0.12f), r = Mathf.Clamp(cr + R(-5f, 5f), lakeR + 7f, floorEdge - 1f);
                     var p = Ring(r, a, pit.FloorHeight(r));
                     if (Blocked(p, 7f)) continue;
-                    Core.ArtLibrary.SpawnTree(PickTree(), parent, p, Quaternion.Euler(R(-4, 4), R(0, 360), R(-4, 4)), RH(lib.floorTreeHeight), true, treeFlags);
-                }
-                // Çukurun üst kenarı: çıkışın silueti
-                for (int i = 0; i < N(70); i++)
-                {
-                    float a = R(0, Mathf.PI * 2);
-                    float rW = pit.WallRadius(a, pit.height);
-                    float r = rW + R(2.5f, 45f);
-                    var p = Ring(r, a, pit.height + (r - rW) / 120f * 2f);
-                    Core.ArtLibrary.SpawnTree(PickTree(), parent, p, Quaternion.Euler(0, R(0, 360), 0), RH(lib.rimTreeHeight), true, treeFlags);
-                }
-                // Duvardan yana çıkanlar
-                for (int i = 0; i < N(20); i++)
-                {
-                    float a = R(0, Mathf.PI * 2), h = R(12f, pit.height - 10f);
-                    var p = Ring(pit.WallRadius(a, h) + 0.3f, a, h);
-                    if (Blocked(p, 6f)) continue;
-                    var inward = Quaternion.LookRotation(-new Vector3(p.x, 0, p.z).normalized);
-                    Core.ArtLibrary.SpawnTree(PickTree(), parent, p, inward * Quaternion.Euler(R(35, 55), 0, 0), RH(lib.wallTreeHeight), true, treeFlags, false);
+                    Tree(p, Quaternion.Euler(R(-4, 4), R(0, 360), R(-4, 4)), RH(floorH), true);
                 }
             }
-            else
+            // Çukurun üst kenarı: çıkışın silueti
+            for (int i = 0; i < N(80); i++)
             {
-                for (int i = 0; i < N(16); i++)
-                {
-                    float a = R(0, Mathf.PI * 2), r = R(lakeR + 5f, floorEdge);
-                    var basePos = Ring(r, a, pit.FloorHeight(r) - 0.2f);
-                    if (Blocked(basePos, 5f)) continue;
-                    DeadTree(basePos, Quaternion.Euler(0, R(0, 360), 0), R(3f, 6.5f), m, Add, R);
-                }
+                float a = R(0, Mathf.PI * 2);
+                float rW = pit.WallRadius(a, pit.height);
+                float r = rW + R(2.5f, 45f);
+                var p = Ring(r, a, pit.height + (r - rW) / 120f * 2f);
+                Tree(p, Quaternion.Euler(0, R(0, 360), 0), RH(rimH), true);
+            }
+            // Duvardan yana çıkan, sonra yukarı kıvrılan çamlar
+            for (int i = 0; i < N(28); i++)
+            {
+                float a = R(0, Mathf.PI * 2), h = R(12f, pit.height - 10f);
+                var p = Ring(pit.WallRadius(a, h) + 0.3f, a, h);
+                if (Blocked(p, 6f)) continue;
+                var inward = Quaternion.LookRotation(-new Vector3(p.x, 0, p.z).normalized);
+                Tree(p, inward * Quaternion.Euler(R(35, 55), 0, 0), RH(wallH), false);
             }
 
             // --- Hurda mekanik parçalar ---
@@ -186,48 +195,12 @@ namespace Antjam.Level
                 Add(sphere, m.rock, p, face * Quaternion.Euler(R(-20, 20), R(-20, 20), R(0, 360)), new Vector3(s * R(0.8f, 1.6f), s * R(0.35f, 0.8f), s * R(0.4f, 0.8f)), true);
             }
 
-            // --- Duvardan yana çıkan ağaçlar (model yoksa) ---
-            for (int i = 0; i < (realTrees ? 0 : N(26)); i++)
-            {
-                float a = R(0, Mathf.PI * 2), h = R(12f, pit.height - 10f);
-                float r = pit.WallRadius(a, h) + 0.5f;
-                var p = Ring(r, a, h);
-                if (Blocked(p, 6f)) continue;
-                var inward = Quaternion.LookRotation(-new Vector3(p.x, 0, p.z).normalized);
-                // ağaç önce dışarı, sonra yukarı kıvrılır
-                DeadTree(p, inward * Quaternion.Euler(R(35, 55), 0, 0), R(3f, 6f), m, Add, R, true);
-            }
-
             // --- Birleştir ---
             foreach (var kv in batches)
             {
                 Combine(parent, kv.Key, kv.Value.solid, true);
                 Combine(parent, kv.Key, kv.Value.soft, false);
             }
-        }
-
-        delegate void AddFn(Mesh mesh, Material mat, Vector3 p, Quaternion r, Vector3 s, bool solid);
-        delegate float RandFn(float a, float b);
-
-        static void DeadTree(Vector3 basePos, Quaternion baseRot, float height, Materials m, AddFn add, RandFn R, bool foliage = false)
-        {
-            float lean = R(8f, 28f);
-            Quaternion trunkRot = baseRot * Quaternion.Euler(lean, 0, 0);
-            Vector3 up = trunkRot * Vector3.up;
-            add(cylinder, m.wood, basePos + up * height * 0.5f, trunkRot, new Vector3(0.28f, height * 0.5f, 0.28f), true);
-
-            Vector3 top = basePos + up * height;
-            int branches = Mathf.RoundToInt(R(2f, 4.99f));
-            for (int b = 0; b < branches; b++)
-            {
-                float t = R(0.5f, 0.95f);
-                Vector3 at = basePos + up * height * t;
-                Quaternion br = trunkRot * Quaternion.Euler(R(-65, 65), R(0, 360), R(-65, 65));
-                float len = R(0.8f, 2.2f) * (1.2f - t);
-                add(cylinder, m.wood, at + br * Vector3.up * len * 0.5f, br, new Vector3(0.1f, len * 0.5f, 0.1f), false);
-                if (foliage) add(sphere, m.foliage, at + br * Vector3.up * len, br, Vector3.one * R(1f, 1.8f), false);
-            }
-            if (foliage) add(sphere, m.foliage, top, trunkRot, new Vector3(R(2f, 3f), R(1.3f, 2f), R(2f, 3f)), false);
         }
 
         static void Combine(Transform parent, Material mat, List<CombineInstance> list, bool solid)

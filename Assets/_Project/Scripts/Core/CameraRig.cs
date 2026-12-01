@@ -40,7 +40,7 @@ namespace Antjam.Core
 
         Camera cam;
         Vector3 smoothFwd = Vector3.forward;
-        float smoothRoll, shake, designerAngle, introAngle;
+        float smoothRoll, shake, designerAngle;
         float orbitYaw, orbitPitch, airYawOffset, airPitchOffset, lastMouseTime;
         bool wasAir, orbitInitialized;
         const int Mask = ~(1 << 2);
@@ -79,7 +79,6 @@ namespace Antjam.Core
                 orbitInitialized = true;
                 wasAir = target.CurrentMode == KiwiController.Mode.Air;
             }
-            if (m == Mode.Intro) introAngle = 30f;
         }
 
         public void Shake(float amount) { shake = Mathf.Max(shake, amount); }
@@ -146,6 +145,7 @@ namespace Antjam.Core
                         transform.position = Collide(pivot, want);
                         smoothRoll = Mathf.Lerp(smoothRoll, 0f, 1f - Mathf.Exp(-5f * dt));
                         transform.rotation = Quaternion.LookRotation(pivot - transform.position);
+                        fovTarget = baseFov + target.SprintFactor * 12f; // koşu hissi
                         smoothFwd = FlatForward();
                     }
                     wasAir = air;
@@ -164,12 +164,14 @@ namespace Antjam.Core
                 }
                 case Mode.Intro:
                 {
-                    introAngle += 12f * dt;
-                    Vector3 want = p + Quaternion.Euler(0, introAngle, 0) * new Vector3(0, 0, -8f) + Vector3.up * 3f;
-                    want.y = Mathf.Max(want.y, 1.2f);
+                    // Menüdeki dalışın devamı: kiwinin arkasından-üstünden, aşağıdaki göle doğru bakar
+                    Vector3 back = -(Quaternion.Euler(0, target.Yaw, 0) * Vector3.forward);
+                    Vector3 want = p + Vector3.up * 3.6f + back * 2.2f;
+                    want.y = Mathf.Max(want.y, 1.5f);
                     transform.position = want;
-                    transform.LookAt(p);
-                    fovTarget = 55f;
+                    transform.rotation = Quaternion.LookRotation(p + Vector3.down * 3f - want, -back);
+                    fovTarget = 72f;
+                    shake = Mathf.Max(shake, 0.04f);
                     break;
                 }
                 case Mode.Ending:

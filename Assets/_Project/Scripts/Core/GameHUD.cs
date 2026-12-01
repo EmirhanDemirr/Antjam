@@ -27,6 +27,73 @@ namespace Antjam.Core
         public void ShowSubtitle(string text, float seconds) { subtitle = text; subtitleUntil = Time.unscaledTime + seconds; }
         public void TrackLabel(Transform t, string text) { labelTarget = t; labelText = text; }
         public void Flash() { flash = 1f; }
+        public void SetFade(float alpha) { fade = Mathf.Clamp01(alpha); }
+
+        // ---------------------------------------------------------------- Hayatta kalma arayüzü
+        /// <summary>E basılı tutma ilerlemesi (0 = gizli)</summary>
+        public float HoldProgress { get; set; }
+
+        struct Floater { public Vector3 world; public string text; public float born; public bool big; }
+        readonly System.Collections.Generic.List<Floater> floaters = new System.Collections.Generic.List<Floater>();
+        /// <summary>Dünyada yükselip kaybolan yazı ("+3 Odun", "BONK!")</summary>
+        public void FloatText(Vector3 world, string text, bool big = false)
+        {
+            floaters.Add(new Floater { world = world, text = text, born = Time.unscaledTime, big = big });
+            if (floaters.Count > 24) floaters.RemoveAt(0);
+        }
+
+        string bannerTitle, bannerSub; float bannerStart = -10f;
+        /// <summary>Rastgele olay duyurusu (ekran ortası üstü, büyük)</summary>
+        public void ShowBanner(string title, string sub) { bannerTitle = title; bannerSub = sub; bannerStart = Time.unscaledTime; }
+
+        void DrawSurvival()
+        {
+            var inv = Survival.Inventory.Instance;
+            if (inv != null)
+            {
+                float y = kiwi != null && kiwi.Design != null ? 360f : 235f;
+                var r = new Rect(30, y, 420, 62);
+                UIKit.PanelBox(r);
+                var st = new GUIStyle(UIKit.Label) { alignment = TextAnchor.MiddleCenter };
+                GUI.Label(r, $"Odun  {inv.Get(Survival.Resource.Wood)}     Metal  {inv.Get(Survival.Resource.Metal)}     Kumaş  {inv.Get(Survival.Resource.Fabric)}", st);
+            }
+
+            if (HoldProgress > 0f)
+                UIKit.Bar(new Rect(UIKit.RefW * 0.5f - 200, 896, 400, 12), HoldProgress, UIKit.Accent);
+
+            // Süzülen yazılar
+            for (int i = floaters.Count - 1; i >= 0; i--)
+            {
+                var f = floaters[i];
+                float age = Time.unscaledTime - f.born;
+                if (age > 1.6f) { floaters.RemoveAt(i); continue; }
+                if (cam == null || !UIKit.WorldToGUI(cam, f.world + Vector3.up * (0.6f + age * 0.9f), out Vector2 g)) continue;
+                var st = new GUIStyle(UIKit.Center) { fontSize = f.big ? 46 : 30, fontStyle = FontStyle.Bold };
+                var old = GUI.color;
+                GUI.color = new Color(1, 1, 1, 1f - Mathf.Clamp01((age - 1f) / 0.6f));
+                UIKit.Shadowed(new Rect(g.x - 200, g.y - 30, 400, 60), f.text, st);
+                GUI.color = old;
+            }
+
+            // Olay duyurusu
+            float b = Time.unscaledTime - bannerStart;
+            if (b < 4.5f && !string.IsNullOrEmpty(bannerTitle))
+            {
+                float a = Mathf.Clamp01(b / 0.25f) * (1f - Mathf.Clamp01((b - 3.8f) / 0.7f));
+                var old = GUI.color;
+                GUI.color = new Color(1, 1, 1, a);
+                UIKit.Rect(new Rect(0, 170, UIKit.RefW, 150), new Color(0, 0, 0, 0.55f));
+                UIKit.Rect(new Rect(UIKit.RefW * 0.5f - 60, 182, 120, 5), new Color(0.78f, 0.07f, 0.06f));
+                var t = new GUIStyle(UIKit.Center) { fontSize = 56, fontStyle = FontStyle.Bold };
+                UIKit.Shadowed(new Rect(0, 192, UIKit.RefW, 70), bannerTitle, t);
+                GUI.Label(new Rect(UIKit.RefW * 0.5f - 600, 262, 1200, 44), bannerSub, UIKit.Center);
+                GUI.color = old;
+            }
+        }
+
+        string toast; float toastUntil, toastStart;
+        /// <summary>Sağ üstte kısa bildirim (yeni kiwi düştü vb.)</summary>
+        public void ShowToast(string text, float seconds) { toast = text; toastStart = Time.unscaledTime; toastUntil = toastStart + seconds; }
 
         public IEnumerator FadeTo(float target, float seconds)
         {
@@ -50,6 +117,7 @@ namespace Antjam.Core
             {
                 DrawFlightPanel();
                 DrawWingPanel();
+                DrawSurvival();
                 if (!string.IsNullOrEmpty(Prompt))
                 {
                     var r = new Rect(UIKit.RefW * 0.5f - 300, 820, 600, 64);
@@ -65,6 +133,21 @@ namespace Antjam.Core
                 var r = new Rect(UIKit.RefW * 0.5f - 520, 60, 1040, 110);
                 var st = new GUIStyle(UIKit.Center) { fontSize = 28, fontStyle = FontStyle.Bold };
                 UIKit.Shadowed(r, message, st);
+            }
+
+            if ((state == GameManager.State.Play || state == GameManager.State.Paused) && Time.unscaledTime < toastUntil && !string.IsNullOrEmpty(toast))
+            {
+                // Sağdan kayarak gelir, sonunda solar
+                float inT = Mathf.Clamp01((Time.unscaledTime - toastStart) / 0.25f);
+                float outT = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.4f);
+                float x = UIKit.RefW - 30 - 560 + (1f - inT) * 600f;
+                var r = new Rect(x, 30, 560, 56);
+                var old = GUI.color;
+                GUI.color = new Color(1, 1, 1, outT);
+                UIKit.PanelBox(r);
+                UIKit.Rect(new Rect(r.x, r.y, 6, r.height), new Color(0.78f, 0.07f, 0.06f)); // kiwi kırmızısı şerit
+                GUI.Label(new Rect(r.x + 22, r.y + 12, r.width - 30, 36), toast, UIKit.Label);
+                GUI.color = old;
             }
 
             if (Time.unscaledTime < subtitleUntil && !string.IsNullOrEmpty(subtitle))
@@ -113,7 +196,14 @@ namespace Antjam.Core
             string windTxt = w.y > 1.5f ? "Yükselen akım ↑" : w.y < -1.5f ? "Çöken akım ↓" : "Yatay rüzgâr";
             GUI.Label(new Rect(50, 145, 380, 34), $"Rüzgâr  {w.magnitude:0.0} m/s  ·  {windTxt}", UIKit.Small);
 
-            if (kiwi.IsWallRunning)
+            if (kiwi.CurrentMode == KiwiController.Mode.Ground && kiwi.SprintFactor > 0.05f)
+            {
+                var st = new GUIStyle(UIKit.Center) { fontSize = 28, fontStyle = FontStyle.Bold };
+                bool ready = kiwi.LaunchReady;
+                UIKit.Bar(new Rect(UIKit.RefW * 0.5f - 160, 812, 320, 10), kiwi.SprintFactor, ready ? UIKit.Accent : UIKit.Muted);
+                UIKit.Shadowed(new Rect(0, 760, UIKit.RefW, 44), ready ? "HAZIR — Space: havalan!" : "KOŞU", st);
+            }
+            else if (kiwi.IsWallRunning)
             {
                 var st = new GUIStyle(UIKit.Center) { fontSize = 30, fontStyle = FontStyle.Bold };
                 UIKit.Shadowed(new Rect(0, 760, UIKit.RefW, 44), $"DUVAR KOŞUSU  {kiwi.WallRunSpeed:0} m/s  —  Space: sıçra", st);
@@ -164,11 +254,12 @@ namespace Antjam.Core
 
         void DrawHelp()
         {
-            var r = new Rect(UIKit.RefW - 520, UIKit.RefH - 400, 490, 370);
+            var r = new Rect(UIKit.RefW - 600, UIKit.RefH - 700, 570, 670);
             UIKit.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, r.height - 30),
                 "<b>Fare</b> etrafa bak (havada bırakınca arkaya döner)\n\n" +
-                "<b>Yerde</b>\nW/A/S/D kameraya göre yürü · Space zıpla · E tezgâh\n\n" +
+                "<b>Malzeme</b>\nAğaç: E basılı → odun · Hurda: E → metal · Saz: E basılı → kumaş · Kiwi: E → takas\n\n" +
+                "<b>Yerde</b>\nW/A/S/D kameraya göre yürü · Shift koş · Space zıpla · E tezgâh\nKoşu hızlanınca Space: havalan ve yükselişe geç\n\n" +
                 "<b>Duvar koşusu</b>\nDuvarın yanına zıpla (ya da kanat kapalı yaklaş): duvarda koş, hızlan\nSpace: duvardan sıçra\n\n" +
                 "<b>Havada</b>\nS burun yukarı · W burun aşağı\nA/D yatış (dönüş) · Space kanat çırp\nShift basılı: kanatları kapat (küçül, hızlan, dar yerden geç)\nShift bırak: hızlıysan yukarı fırla\n\n" +
                 "R son tezgâh · Esc menü · F1 kapat",

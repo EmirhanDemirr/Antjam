@@ -35,10 +35,31 @@ namespace Antjam.Core
 
         void OnEnable()
         {
-            cam = GetComponent<Camera>();
+            EnsureMaterial();
+        }
+
+        /// <summary>Materyal yoksa (ilk açılış ya da play modda kod yeniden derlenince) yeniden oluşturur.</summary>
+        bool EnsureMaterial()
+        {
+            if (cam == null) cam = GetComponent<Camera>();
             cam.depthTextureMode |= DepthTextureMode.Depth;
+            if (mat != null) return true;
             var shader = Resources.Load<Shader>("Antjam/StylePostFX");
-            if (shader != null && shader.isSupported) mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            if (shader == null || !shader.isSupported)
+            {
+                if (!warned) { Debug.LogWarning("[StylePostFX] Shader bulunamadı ya da desteklenmiyor — renk filtresi kapalı."); warned = true; }
+                return false;
+            }
+            mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            return true;
+        }
+
+        bool warned;
+
+        void Update()
+        {
+            // F2: filtreyi aç/kapa (karşılaştırma için)
+            if (Input.GetKeyDown(KeyCode.F2)) selectiveRed = !selectiveRed;
         }
 
         void OnDisable()
@@ -51,7 +72,7 @@ namespace Antjam.Core
         [ImageEffectOpaque]
         void OnRenderImage(RenderTexture src, RenderTexture dst)
         {
-            if (mat == null) { Graphics.Blit(src, dst); return; }
+            if (!EnsureMaterial()) { Graphics.Blit(src, dst); return; }
 
             float focus = 10f;
             if (focusTarget != null) focus = Mathf.Max(0.5f, Vector3.Dot(focusTarget.position - transform.position, transform.forward));
@@ -81,7 +102,8 @@ namespace Antjam.Core
 
         static void OnSceneLoaded(Scene s, LoadSceneMode m) => Install();
 
-        static void Install()
+        /// <summary>Sahne başlangıcında açıkça çağrılır (statik abonelik yeniden derlemede kaybolabildiği için).</summary>
+        public static void Install()
         {
             var c = Camera.main;
             if (c == null) return;

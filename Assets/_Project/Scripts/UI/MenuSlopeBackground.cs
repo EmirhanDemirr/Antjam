@@ -17,15 +17,26 @@ namespace Antjam.UI
         public float clearance = 2.2f;
         public int tileCount = 5;
         public float tileLength = 40f;
-        public float depthNear = -6f, depthFar = 70f;
+        [Tooltip("Kameranın arkasına da uzanır: sinematikte kamera dönünce zemin görünsün")]
+        public float depthNear = -70f, depthFar = 70f;
         public int treesPerTile = 26;
         public Vector2 treeHeight = new Vector2(3.5f, 8f);
         public Material groundMaterial, trunkMaterial, leafMaterial;
         public GameObject[] treePrefabs;
         public int speedLines = 14;
 
+        [Tooltip("Akış çarpanı: sinematikte 0'a çekilir, kiwi gerçekten hareket eder")]
+        public float flow = 1f;
+
         readonly List<Transform> tiles = new List<Transform>();
         Vector3 d, n;                 // yamaç yukarı yönü, yüzey normali
+
+        /// <summary>Yamaç yukarı yönü (dünya).</summary>
+        public Vector3 Uphill => d;
+        /// <summary>Yamaç yüzeyinin normali (dünya).</summary>
+        public Vector3 Normal => n;
+        /// <summary>Yamacın ortalama düzleminden bir nokta (dünya).</summary>
+        public Vector3 PlanePoint => transform.position - n * clearance;
         float period;
         Transform[] lines;
         float[] lineSpeed;
@@ -71,12 +82,14 @@ namespace Antjam.UI
 
         void BuildTile(Transform tile, float u0, System.Random rnd)
         {
-            const int su = 40, sw = 34;
+            const int su = 40, sw = 44;
             var verts = new Vector3[(su + 1) * (sw + 1)];
             var uv = new Vector2[verts.Length];
             for (int j = 0; j <= sw; j++)
             {
-                float w = Mathf.Lerp(depthNear, depthFar, Mathf.Pow(j / (float)sw, 1.6f));
+                // Kiwinin çevresinde (w≈0) sık, uzakta seyrek satırlar
+                float s = j / (float)sw * 2f - 1f;
+                float w = s < 0f ? depthNear * Mathf.Pow(-s, 1.6f) : depthFar * Mathf.Pow(s, 1.6f);
                 for (int i = 0; i <= su; i++)
                 {
                     float u = u0 + tileLength * i / su;
@@ -104,42 +117,17 @@ namespace Antjam.UI
             float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
             for (int k = 0; k < treesPerTile; k++)
             {
-                // Çoğu arkada; birkaçı ön planda (alan derinliğiyle bulanık geçer)
-                float w = k < 2 ? R(-4.5f, -3f) : R(2f, depthFar * 0.7f);
+                // Çoğu kiwinin arkasında; 1-2 tanesi ön planda bulanık; birkaçı kameranın arkasında (sinematikte görünür)
+                float w = k < 2 ? R(-1.9f, -1.2f) : k < 8 ? R(depthNear * 0.8f, -6f) : R(2f, depthFar * 0.7f);
                 float u = u0 + R(0f, tileLength);
                 Vector3 p = Surface(u, w);
-                float h = R(treeHeight.x, treeHeight.y) * (k < 2 ? 0.8f : 1f);
+                // Ön plandakiler alçak: kadrajın altından bulanık geçip kiwiyi kapatmasın
+                float h = R(treeHeight.x, treeHeight.y) * (k < 2 ? 0.45f : 1f);
                 Transform tree = treePrefabs != null && treePrefabs.Length > 0 && treePrefabs[0] != null
                     ? Core.ArtLibrary.SpawnTree(treePrefabs[rnd.Next(treePrefabs.Length)], tile, p, Quaternion.Euler(0, R(0, 360), 0), h, false, HideFlags.None).transform
-                    : SimplePine(tile, p, h, rnd);
+                    : Level.LowPolyPine.Spawn(tile, p + Vector3.down * 0.1f, Quaternion.Euler(0, R(0, 360), 0), h, rnd.Next(Level.LowPolyPine.Variants), trunkMaterial, leafMaterial, false).transform;
                 tree.name = "Tree";
             }
-        }
-
-        Transform SimplePine(Transform parent, Vector3 basePos, float h, System.Random rnd)
-        {
-            var root = new GameObject("Pine").transform;
-            root.SetParent(parent, false);
-            root.localPosition = basePos;
-            Prim(PrimitiveType.Cylinder, root, new Vector3(0, h * 0.3f, 0), new Vector3(h * 0.05f, h * 0.3f, h * 0.05f), trunkMaterial);
-            // Katmanlı iğne yaprak: aşağıdan yukarı küçülen basık küreler
-            for (int i = 0; i < 4; i++)
-            {
-                float t = i / 3f;
-                float r = Mathf.Lerp(h * 0.42f, h * 0.12f, t);
-                Prim(PrimitiveType.Sphere, root, new Vector3(0, Mathf.Lerp(h * 0.35f, h * 0.92f, t), 0), new Vector3(r, h * 0.2f, r), leafMaterial);
-            }
-            return root;
-        }
-
-        static void Prim(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Material m)
-        {
-            var go = GameObject.CreatePrimitive(type);
-            Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = scale;
-            go.GetComponent<Renderer>().sharedMaterial = m;
         }
 
         void BuildSpeedLines()
@@ -168,7 +156,7 @@ namespace Antjam.UI
 
         void Update()
         {
-            float du = speed * Time.deltaTime;
+            float du = speed * flow * Time.deltaTime;
             for (int k = 0; k < tiles.Count; k++)
             {
                 var tile = tiles[k];
@@ -180,7 +168,7 @@ namespace Antjam.UI
             }
             for (int i = 0; i < lines.Length; i++)
             {
-                lines[i].localPosition += d * lineSpeed[i] * Time.deltaTime;
+                lines[i].localPosition += d * lineSpeed[i] * flow * Time.deltaTime;
                 if (Vector3.Dot(lines[i].localPosition, d) > 25f) PlaceLine(i, -25f);
             }
         }
