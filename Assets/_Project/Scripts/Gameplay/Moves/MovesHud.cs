@@ -89,6 +89,25 @@ namespace Antjam.Moves
                 Fill(new Rect(timer.x + timer.width * (1f - _moves.ComboTimeLeft01), timer.y, timer.width * _moves.ComboTimeLeft01, timer.height), new Color(1f, 1f, 1f, 0.9f));
             }
 
+            // mouse aim: a ring where the player is aiming, a dot where the kiwi is actually going
+            var aim = MouseAim.Instance;
+            if (aim != null && flying)
+            {
+                var camera = Camera.main;
+                if (aim.Active && camera != null)
+                {
+                    Vector3 origin = kiwi.transform.position;
+                    Mark(camera, origin + aim.AimDirection * 60f, scale, 18f, new Color(1f, 1f, 1f, 0.9f), true);
+                    Vector3 v = kiwi.Velocity;
+                    if (v.sqrMagnitude > 9f) Mark(camera, origin + v.normalized * 60f, scale, 4f, new Color(0.55f, 1f, 0.9f, 0.9f), false);
+                }
+                if (aim.Available)
+                {
+                    _small.alignment = TextAnchor.MiddleRight;
+                    Shadowed(new Rect(W - 420f, H - 132f, 400f, 30f), MouseAim.Enabled ? "F2: fare ile nişan (açık)" : "F2: klavye ile uçuş (açık)", _small, new Color(1f, 1f, 1f, 0.55f));
+                }
+            }
+
             float age = Time.unscaledTime - _popupTime;
             if (_popup != null && age < 1.3f)
             {
@@ -103,6 +122,23 @@ namespace Antjam.Moves
                 GUI.matrix = Matrix4x4.identity;
                 Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(1f, 1f, 1f, MovesFx.FlashAlpha));
             }
+        }
+
+        // a mark at a point in the world: a hollow square (ring) or a small filled one (dot)
+        void Mark(Camera camera, Vector3 world, float scale, float size, Color color, bool hollow)
+        {
+            Vector3 screen = camera.WorldToScreenPoint(world);
+            if (screen.z <= 0f) return;
+            float x = screen.x / scale, y = (Screen.height - screen.y) / scale;
+            if (!hollow) { Fill(new Rect(x - size, y - size, size * 2f, size * 2f), color); return; }
+            const float t = 3f;
+            float gap = size * 0.45f;
+            // four corners, open in the middle of each side
+            Fill(new Rect(x - size, y - size, size - gap, t), color); Fill(new Rect(x + gap, y - size, size - gap, t), color);
+            Fill(new Rect(x - size, y + size - t, size - gap, t), color); Fill(new Rect(x + gap, y + size - t, size - gap, t), color);
+            Fill(new Rect(x - size, y - size, t, size - gap), color); Fill(new Rect(x - size, y + gap, t, size - gap), color);
+            Fill(new Rect(x + size - t, y - size, t, size - gap), color); Fill(new Rect(x + size - t, y + gap, t, size - gap), color);
+            Fill(new Rect(x - 1.5f, y - 1.5f, 3f, 3f), color);
         }
 
         void Fill(Rect rect, Color color)
