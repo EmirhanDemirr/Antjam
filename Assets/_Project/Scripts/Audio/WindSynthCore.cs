@@ -123,7 +123,8 @@ namespace Antjam.Audio
         bool _loadArmed = true;
         // flap
         float _flapTime = -1f, _flapStrength;
-        volatile float _flapPending;
+        volatile float _flapPending, _pingPending, _creakPending, _duckPending;
+        float _duck, _duckSeconds = 1f, _duckGain = 1f;
         readonly double[] _sum = new double[(int)WindLayer.Count];
 
         public WindSynthCore(int sampleRate, uint seed = 0x9E3779B9u)
@@ -133,6 +134,13 @@ namespace Antjam.Audio
             _swell = new Wander(NextSeed()); _gustSlow = new Wander(NextSeed()); _gustFast = new Wander(NextSeed());
             _gustSideL = new Wander(NextSeed()); _gustSideR = new Wander(NextSeed()); _whWander = new Wander(NextSeed());
         }
+
+        /// <summary>A metal ring from the wing (an impact, a jolt). 0..1. Safe to call from the game thread.</summary>
+        public void Ping(float strength = 1f) { _pingPending = Math.Max(_pingPending, Math.Max(0.05f, strength)); }
+        /// <summary>A wooden creak right now. 0..1. Safe to call from the game thread.</summary>
+        public void Creak(float strength = 1f) { _creakPending = Math.Max(_creakPending, Math.Max(0.05f, strength)); }
+        /// <summary>Pulls the whole wind down by depth (0..1) and lets it come back over seconds: the hole a boom leaves.</summary>
+        public void Duck(float depth, float seconds) { _duckSeconds = Math.Max(0.05f, seconds); _duckPending = Math.Max(_duckPending, Math.Min(1f, depth)); }
 
         /// <summary>One wing beat (0..1.5). Safe to call from the game thread.</summary>
         public void Flap(float strength = 1f) { _flapPending = Math.Max(_flapPending, Math.Max(0.05f, strength)); }
@@ -214,7 +222,7 @@ namespace Antjam.Audio
                     }
 
                     // metal: sings in fast air, pings when shaken
-                    if (_gMetal > 1e-6f || _metalPing > 1e-6f || _pingRate > 0f)
+                    if (_gMetal > 1e-6f || _metalPing > 1e-6f || _pingRate > 0f || _m0.Ringing || _m1.Ringing)
                     {
                         float x = (nL + nR) * 0.5f * _gMetal;
                         if (_pingRate > 0f && Next01() < _pingRate / _rate) _metalPing = 0.3f + 0.7f * Next01();
@@ -256,7 +264,7 @@ namespace Antjam.Audio
 
                     // focus, master, soft ceiling
                     _focusL += _aFocus * (l - _focusL); _focusR += _aFocus * (r - _focusR);
-                    float f = _p.focus, fg = (1f + (t.focusGain - 1f) * f) * t.master * OutputGain;
+                    float f = _p.focus, fg = (1f + (t.focusGain - 1f) * f) * t.master * OutputGain * _duckGain;
                     l = (l + (_focusL - l) * f) * fg; r = (r + (_focusR - r) * f) * fg;
                     l = Ceiling(l); r = Ceiling(r);
 
@@ -276,7 +284,7 @@ namespace Antjam.Audio
             OutPeak = peak;
         }
 
-        static float Ceiling(float x)
+        internal static float Ceiling(float x)
         {
             float ax = Math.Abs(x);
             if (ax <= 0.7f) return x;
@@ -405,6 +413,16 @@ namespace Antjam.Audio
             _gUp = Mute[7] ? 0f : dUp * t.updraft * UpdraftNorm * (0.75f + 0.25f * swell);
             float uHz = 240f * MathF.Pow(2f, 0.9f * p.updraft);
             _upL.Set(uHz, 0.9f, _rate); _upR.Set(uHz * 1.13f, 0.9f, _rate);
+
+            // triggers from the game
+            float ping = _pingPending;
+            if (ping > 0f) { _pingPending = 0f; if (p.metal > 0.03f) _metalPing = Math.Max(_metalPing, ping * Math.Min(1f, 0.3f + p.metal)); }
+            float creak = _creakPending;
+            if (creak > 0f) { _creakPending = 0f; if (p.wood > 0.03f && !Mute[4]) StartCreak(Math.Min(1f, creak * (0.4f + p.wood))); }
+            float duck = _duckPending;
+            if (duck > 0f) { _duckPending = 0f; _duck = Math.Max(_duck, duck); }
+            _duck = Math.Max(0f, _duck - dt / _duckSeconds);
+            _duckGain += ((1f - _duck) - _duckGain) * 0.25f;
 
             // flap
             float pending = _flapPending;

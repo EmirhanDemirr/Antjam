@@ -14,6 +14,19 @@ namespace Antjam.Audio
 
         /// <summary>The wind synth (meters, tuning). Null before the first frame.</summary>
         public WindSynthCore Synth => _host != null ? _host.Core : null;
+        /// <summary>The one-shot synth for the big moments. Null before the first frame.</summary>
+        public MomentSynthCore Moments => _host != null ? _host.Moments : null;
+        /// <summary>The scene's listener (for placing 2D moments left or right). May be null.</summary>
+        public Transform Listener
+        {
+            get
+            {
+                if (_listener == null) { var l = FindAnyObjectByType<AudioListener>(); if (l != null) _listener = l.transform; }
+                return _listener;
+            }
+        }
+        Transform _listener;
+
         /// <summary>The values the synth is being driven with right now.</summary>
         public WindSynthCore.Params Current => _current;
         /// <summary>Volume (0..1) each music layer is at right now.</summary>
@@ -56,7 +69,7 @@ namespace Antjam.Audio
             source.priority = 0;
             source.bypassReverbZones = true;
             _host = windObject.AddComponent<WindSynthHost>();   // after the source: it writes what the source "plays"
-            _host.Init(_settings.synth);
+            _host.Init(_settings.synth, _settings.moments);
             source.Play();
 
             BuildLoops();
@@ -161,6 +174,11 @@ namespace Antjam.Audio
             core.OutputGain = s.windVolume * FlightAudio.WindVolume;
             if (FlightAudio.PendingFlap > 0f) { core.Flap(FlightAudio.PendingFlap); FlightAudio.PendingFlap = 0f; }
 
+            var moments = _host.Moments;
+            moments.Tuning = s.moments;
+            moments.Charge = FlightAudio.SonicCharge;
+            moments.OutputGain = FlightAudio.SfxVolume * Mathf.Lerp(1f, 0.6f, p.focus);
+
             DriveLoops(core, p);
             DriveMusic(p, altitude, dt);
         }
@@ -203,7 +221,8 @@ namespace Antjam.Audio
                 if (source == null) continue;
                 var m = layers[i];
                 float x = m.drive == MusicDrive.Altitude ? altitude : m.drive == MusicDrive.Speed ? p.speed
-                        : m.drive == MusicDrive.Turbulence ? p.turbulence : m.drive == MusicDrive.Crafting ? p.focus : 1f;
+                        : m.drive == MusicDrive.Turbulence ? p.turbulence : m.drive == MusicDrive.Crafting ? p.focus
+                        : m.drive == MusicDrive.Combo ? FlightAudio.Combo01 : m.drive == MusicDrive.SonicCharge ? FlightAudio.SonicCharge : 1f;
                 float want = m.drive == MusicDrive.Always ? 1f : Ramp(m.inFrom, m.inTo, x) * (1f - Ramp(m.outFrom, m.outTo, x));
                 if (!FlightAudio.MusicWanted) want = 0f;
                 _musicLevels[i] = Mathf.MoveTowards(_musicLevels[i], want, dt / Mathf.Max(0.05f, _settings.musicFadeSeconds));
@@ -230,10 +249,12 @@ namespace Antjam.Audio
     public sealed class WindSynthHost : MonoBehaviour
     {
         public WindSynthCore Core { get; private set; }
+        public MomentSynthCore Moments { get; private set; }
 
-        public void Init(WindSynthTuning tuning)
+        public void Init(WindSynthTuning tuning, MomentTuning moments)
         {
             Core = new WindSynthCore(AudioSettings.outputSampleRate) { Tuning = tuning };
+            Moments = new MomentSynthCore(AudioSettings.outputSampleRate) { Tuning = moments };
         }
 
         void OnAudioFilterRead(float[] data, int channels)
@@ -241,6 +262,8 @@ namespace Antjam.Audio
             var core = Core;
             if (core == null) return;
             core.Process(data, channels);
+            var moments = Moments;
+            if (moments != null) moments.Process(data, channels);
             for (int i = 2; i < channels; i++)
                 for (int at = i; at < data.Length; at += channels) data[at] = 0f;
         }
