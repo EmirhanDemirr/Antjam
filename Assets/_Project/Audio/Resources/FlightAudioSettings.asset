@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4f175b5c09fb4a0ba9638ea29517f1c, type: 3}
+  m_Name: FlightAudioSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Antjam.Audio.FlightAudioSettings
+  airspeedForFull: 36
+  windForFull: 30
+  updraftForFull: 15
+  loadForFull: 30
+  idleVortex: 0
+  windVolume: 0.8
+  musicVolume: 0.8
+  musicFadeSeconds: 2.5
+  synth:
+    master: 1
+    body: 1
+    airflow: 1
+    whistle: 1
+    fabric: 1
+    wood: 1
+    metal: 1
+    damage: 1
+    updraft: 1
+    flap: 1
+    bodyCutoffHz: 80
+    bodyCutoffRiseHz: 140
+    subHz: 42
+    subGain: 0.7
+    airCutoffLowHz: 220
+    airCutoffHighHz: 3800
+    airCurve: 1.1
+    gustDepth: 0.75
+    whistleFromSpeed: 0.4
+    whistleLowHz: 520
+    whistleHighHz: 1500
+    whistleQ: 28
+    flutterLowHz: 9
+    flutterHighHz: 30
+    creaksPerSecond: 2.2
+    metalHz0: 412
+    metalHz1: 1108
+    metalHz2: 1873
+    metalHz3: 2954
+    metalQ: 260
+    pingsPerSecond: 3
+    rattlesPerSecond: 45
+    focusCutoffHz: 700
+    focusGain: 0.4
+    smoothingSeconds: 0.08
+  moments:
+    master: 1
+    sonicBurst: 1
+    falconStrike: 1
+    impact: 1
+    pullUp: 1
+    nearMiss: 1
+    boost: 1
+    comboNote: 1
+    comboBreak: 1
+    wingBreak: 1
+    splash: 1
+    land: 1
+    sonicCharge: 1
+  recordingsReplaceSynth: 1
+  sonicDuck: 0.85
+  sonicDuckSeconds: 1.4
+  comboFullSteps: 8
+  autoSonic: 1
+  sonicChargeFromSpeed: 24
+  sonicSpeed: 31
+  sonicRearmSpeed: 22
+  autoNearMiss: 1
+  nearMissMinSpeed: 18
+  nearMissDistance: 3.2
+  loops: []
+  music: []
+  rockRootHz: 220
+  rockScale: 000000000300000005000000070000000a000000i

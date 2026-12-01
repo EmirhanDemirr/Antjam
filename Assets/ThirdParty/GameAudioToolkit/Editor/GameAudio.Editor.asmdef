@@ -1,0 +1,14 @@
+{
+    "name": "GameAudio.Editor",
+    "rootNamespace": "GameAudioToolkit.Editor",
+    "references": ["GameAudio.Runtime"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
