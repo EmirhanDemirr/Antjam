@@ -187,7 +187,7 @@ namespace Antjam.Audio
             float t = v.t, p = v.power;
             bool control = v.tick == 0;
             if (++v.tick >= ControlFrames) v.tick = 0;
-            float a, b;
+            float a;
             l = r = 0f;
 
             switch (v.type)

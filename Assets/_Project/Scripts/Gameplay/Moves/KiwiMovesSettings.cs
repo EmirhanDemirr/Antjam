@@ -77,6 +77,38 @@ namespace Antjam.Moves
         [Tooltip("Nişan, uçuş yönünün en fazla bu kadar yanına götürülebilir (derece).")]
         public float aimMaxLead = 110f;
 
+        [Header("İtki (fare modunda W ya da sol tık): nişana doğru kanat çırparak hızlanma")]
+        public bool thrustEnabled = true;
+        [Tooltip("Nişan yönünde ivme (m/s²) ve çırparak ulaşılabilen en yüksek hız (m/s). Daha hızlısı için dalış gerekir.")]
+        public float thrustAccel = 10f, thrustMaxSpeed = 26f;
+        [Tooltip("Çırparken ağırlığın taşınan oranı (0..1). Düşükse yukarı nişanda tırmanamaz.")]
+        [Range(0f, 1f)] public float thrustCarry = 0.75f;
+        [Tooltip("Kanat çırpma aralığı (sn): görüntü ve ses.")]
+        public float thrustBeatSeconds = 0.3f;
+
+        [Header("Enerji (itki bununla çalışır)")]
+        [Tooltip("Düz itkide saniyede harcanan enerji (1 = tam depo). 0 = sınırsız.")]
+        public float energyDrain = 0.16f;
+        [Tooltip("Dik yukarı itkide harcamanın kaç kat arttığı (ek olarak).")]
+        public float energyClimbCost = 1.5f;
+        [Tooltip("İtki yokken saniyede dolan enerji; yükselen havada bunun kaç katı.")]
+        public float energyRecharge = 0.1f, energyUpdraftFactor = 2.5f;
+        [Tooltip("Her hareketin (strike, near miss, halka, sonic burst, pull-up) doldurduğu enerji.")]
+        public float energyPerMove = 0.3f;
+        [Tooltip("Enerji bitince itkinin yeniden çalışması için dolması gereken oran.")]
+        public float energyRestart = 0.2f;
+
+        [Header("Fren ve süzülme (fare modunda S ya da sağ tık)")]
+        public bool hoverEnabled = true;
+        [Tooltip("Frenin yavaşlattığı hız (m/s) ve fren ivmesi (m/s²).")]
+        public float hoverSpeed = 9f, hoverBrake = 24f;
+        [Tooltip("Süzülürken havaya göre batış hızı (m/s). Yükselen hava bundan güçlüyse kiwi yükselir.")]
+        public float hoverSink = 1.5f;
+        [Tooltip("Batışı durdurmak için uygulanabilecek en büyük ivme (m/s²).")]
+        public float hoverLift = 30f;
+        [Tooltip("Süzülürken saniyede harcanan enerji (0 = sınırsız) ve enerji bitince batış hızı (m/s).")]
+        public float hoverDrain = 0.05f, hoverSinkEmpty = 4.5f;
+
         [Header("His")]
         public bool hitStop = true;
         public bool speedLines = true;
