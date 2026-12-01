@@ -38,3 +38,20 @@ Assets/
 ```
 
 Çalışma kuralları için: **[docs/WORKFLOW.md](docs/WORKFLOW.md)**
+
+## Ayarlar ekranı (Emir, `dev/emir`)
+
+Ana menüde **AYARLAR** butonu, oyun içinde **Esc → Ayarlar**. Ayarlar açıkken Esc önce ayarları kapatır.
+
+| Bölüm | Ayarlar |
+|---|---|
+| Ses | Ana ses, müzik, efektler, rüzgâr |
+| Kontrol | Fare hassasiyeti (0,5–8, varsayılan 3), Y eksenini ters çevir, fareyle nişan (F2 ile aynı ayar) |
+| Görüntü | Çözünürlük ve tam ekran ("Görüntüyü uygula" ile, sadece build'de etkili), grafik kalitesi, VSync |
+
+Değerler `PlayerPrefs`'te (`antjam.settings.*`) saklanır ve her sahne açılışında kendiliğinden uygulanır; sahneye bir şey eklemek gerekmez.
+Kod: `Assets/_Project/Scripts/UI/SettingsMenu.cs` (statik, IMGUI). Çizmek için `UIKit.Begin()` sonrası `SettingsMenu.Draw()`, açmak için `SettingsMenu.Open()`.
+
+**Takıma not:** Ses sisteminize yeni bir kanal eklerseniz `SettingsMenu.Apply()` içine bağlayın.
+Değişen ortak dosyalar: `GameManager.cs` (Esc ayarları önce kapatır), `GameHUD.cs` (duraklatmada Ayarlar butonu),
+`MainMenu.cs` (Ayarlar butonu), `WindAudio.cs` (`volumeScale` çarpanı). Merge ederken bu dosyalarda çakışma olabilir.
