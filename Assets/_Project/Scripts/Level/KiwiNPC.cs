@@ -26,7 +26,7 @@ namespace Antjam.Level
         {
             get
             {
-                if (bodyRenderer == null) { var b = transform.Find("Body"); bodyRenderer = b != null ? b.GetComponent<Renderer>() : GetComponentInChildren<Renderer>(); }
+                if (bodyRenderer == null) { var b = transform.Find("Body"); bodyRenderer = b != null ? b.GetComponent<Renderer>() : null; if (bodyRenderer == null) bodyRenderer = GetComponentInChildren<SkinnedMeshRenderer>(); if (bodyRenderer == null) bodyRenderer = GetComponentInChildren<Renderer>(); }
                 return bodyRenderer != null && bodyRenderer.isVisible;
             }
         }

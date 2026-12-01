@@ -57,7 +57,7 @@ namespace Antjam.Level
                 var p = Ring(r, a, pit.FloorHeight(r) - R(0.1f, 0.4f));
                 if (Blocked(p, 4f)) continue;
                 float s = R(0.5f, 2.2f);
-                Add(sphere, m.rock, p, Yaw(), new Vector3(s * R(0.8f, 1.5f), s * R(0.4f, 0.8f), s * R(0.8f, 1.4f)), true);
+                Add(LowPolyProps.Rock(rnd.Next(LowPolyProps.RockVariants)), m.rock, p, Yaw(), new Vector3(s * R(0.8f, 1.5f), s * R(0.4f, 0.8f), s * R(0.8f, 1.4f)), true);
             }
 
             // --- Sazlıklar: su kenarında kümeler ---
@@ -76,17 +76,28 @@ namespace Antjam.Level
                 }
             }
 
-            // --- Çalılar ---
+            // --- Çalılar: eğrelti kümeleri ve genç çamlar (yuvarlak blob değil, ne olduğu okunsun) ---
             for (int i = 0; i < N(45); i++)
             {
                 float a = R(0, Mathf.PI * 2), r = R(lakeR + 2f, floorEdge);
                 var c = Ring(r, a, pit.FloorHeight(r));
                 if (Blocked(c, 4f)) continue;
-                int blobs = rnd.Next(2, 5);
-                for (int k = 0; k < blobs; k++)
+                int ferns = rnd.Next(1, 4);
+                for (int k = 0; k < ferns; k++)
                 {
-                    float s = R(0.6f, 1.4f);
-                    Add(sphere, m.foliage, c + new Vector3(R(-0.6f, 0.6f), s * 0.3f, R(-0.6f, 0.6f)), Yaw(), new Vector3(s, s * 0.7f, s), false);
+                    float s = R(0.6f, 1.3f);
+                    var p = c + new Vector3(R(-0.9f, 0.9f), -0.05f, R(-0.9f, 0.9f));
+                    Add(LowPolyProps.Fern(rnd.Next(LowPolyProps.FernVariants)), m.foliage, p, Quaternion.Euler(R(-6, 6), R(0, 360), R(-6, 6)), new Vector3(s, s * R(0.8f, 1.2f), s), false);
+                }
+                if (rnd.NextDouble() < 0.35)
+                {
+                    // Fidan: küçük çam
+                    LowPolyPine.Get(rnd.Next(LowPolyPine.Variants), out var st, out var sl);
+                    float h = R(1.4f, 3f);
+                    var p = c + new Vector3(R(-1.2f, 1.2f), -0.05f, R(-1.2f, 1.2f));
+                    var rot = Quaternion.Euler(R(-4, 4), R(0, 360), R(-4, 4));
+                    Add(st, m.wood, p, rot, Vector3.one * h, false);
+                    Add(sl, m.foliage, p, rot, Vector3.one * h, false);
                 }
             }
 
@@ -180,7 +191,7 @@ namespace Antjam.Level
                 var p = Ring(r, a, pit.FloorHeight(Mathf.Min(r, floorEdge)) + R(-0.5f, 1.5f));
                 if (Blocked(p, 4f)) continue;
                 float s = R(1.5f, 5f);
-                Add(sphere, m.rock, p, Yaw(), new Vector3(s * R(0.8f, 1.4f), s * R(0.5f, 0.9f), s * R(0.8f, 1.4f)), true);
+                Add(LowPolyProps.Rock(rnd.Next(LowPolyProps.RockVariants)), m.rock, p, Yaw(), new Vector3(s * R(0.8f, 1.4f), s * R(0.5f, 0.9f), s * R(0.8f, 1.4f)), true);
             }
 
             // --- Duvar çıkıntıları (yükseklik algısı ve süzülürken referans) ---
@@ -192,7 +203,7 @@ namespace Antjam.Level
                 if (Blocked(p, 6f)) continue;
                 float s = R(2f, 7f);
                 Quaternion face = Quaternion.LookRotation(-new Vector3(p.x, 0, p.z).normalized);
-                Add(sphere, m.rock, p, face * Quaternion.Euler(R(-20, 20), R(-20, 20), R(0, 360)), new Vector3(s * R(0.8f, 1.6f), s * R(0.35f, 0.8f), s * R(0.4f, 0.8f)), true);
+                Add(LowPolyProps.Rock(rnd.Next(LowPolyProps.RockVariants)), m.rock, p, face * Quaternion.Euler(R(-20, 20), R(-20, 20), R(0, 360)), new Vector3(s * R(0.8f, 1.6f), s * R(0.35f, 0.8f), s * R(0.4f, 0.8f)), true);
             }
 
             // --- Birleştir ---

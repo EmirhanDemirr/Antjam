@@ -19,16 +19,20 @@ namespace Antjam.Core
         [Tooltip("Odak mesafesi etrafında net kalan bölge (m)")]
         public float focusRange = 7f;
         [Tooltip("1080p'de en fazla bulanıklık yarıçapı (piksel)")]
-        public float maxBlur = 9f;
+        public float maxBlur = 2f;
 
         [Header("Seçici kırmızı / siyah-beyaz")]
-        public bool selectiveRed = true;
+        public bool selectiveRed = false;
         [Range(0.01f, 0.15f)] public float hueWidth = 0.05f;
         [Range(0f, 1f)] public float minSaturation = 0.45f;
+        [Tooltip("Kiwi kırmızısının doygunluk çarpanı (1 = olduğu gibi)")]
+        [Range(1f, 2.5f)] public float redSaturation = 1.6f;
+        [Tooltip("Kiwi kırmızısının parlaklık çarpanı (karanlıkta kahveye dönmesin)")]
+        [Range(1f, 2f)] public float redBrightness = 1.3f;
         public float contrast = 1.25f;
         public float brightness = 0f;
-        public float vignette = 1.1f;
-        public float grain = 0.035f;
+        public float vignette = 0.18f;
+        public float grain = 0.008f;
 
         Camera cam;
         Material mat;
@@ -88,6 +92,8 @@ namespace Antjam.Core
             mat.SetFloat("_Brightness", brightness);
             mat.SetFloat("_Vignette", vignette);
             mat.SetFloat("_Grain", grain);
+            mat.SetFloat("_RedSat", redSaturation);
+            mat.SetFloat("_RedBright", redBrightness);
             Graphics.Blit(src, dst, mat);
         }
 
@@ -116,7 +122,7 @@ namespace Antjam.Core
                 else
                 {
                     var menu = FindAnyObjectByType<MainMenu>();
-                    if (menu != null) { fx.focusTarget = menu.kiwi; fx.focusRange = 2.5f; }
+                    if (menu != null) { fx.selectiveRed = true; fx.focusTarget = menu.kiwi; fx.focusRange = 2.5f; }
                 }
             }
         }

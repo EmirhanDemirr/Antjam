@@ -87,7 +87,14 @@ namespace Antjam.Wings
             if (instMat != null && b) instMat.color *= 0.55f;
         }
 
-        public void TriggerFlap() { flapTimer = flapDuration; }
+        public void TriggerFlap()
+        {
+            flapTimer = flapDuration;
+            // Kuşun kendi kanatları da çırpsın (kemikli model): bir çırpış patlaması
+            if (bodyLook == null) bodyLook = GetComponentInChildren<Core.KiwiLook>();
+            if (bodyLook != null) bodyLook.Flap(0.5f);
+        }
+        Core.KiwiLook bodyLook;
 
         /// <summary>Kanatları omuzdan uca doğru, parça parça oluşuyormuş gibi büyütür.</summary>
         public void PlayBuildAnimation()

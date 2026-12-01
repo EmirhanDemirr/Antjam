@@ -18,7 +18,7 @@ Shader "Hidden/Antjam/StylePostFX"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
 
             float _DofOn, _FocusDistance, _FocusRange, _MaxBlur;
-            float _HueWidth, _MinSat, _ColorKeep, _Contrast, _Brightness, _Vignette, _Grain;
+            float _HueWidth, _MinSat, _ColorKeep, _Contrast, _Brightness, _Vignette, _Grain, _RedSat, _RedBright;
 
             float3 RGBtoHSV(float3 c)
             {
@@ -73,9 +73,11 @@ Shader "Hidden/Antjam/StylePostFX"
                 float hueDist = min(hsv.x, 1.0 - hsv.x);
                 float keep = (1.0 - smoothstep(_HueWidth * 0.5, _HueWidth, hueDist)) * smoothstep(_MinSat * 0.6, _MinSat, hsv.y) * _ColorKeep;
 
-                float lum = dot(col, float3(0.299, 0.587, 0.114));
-                lum = saturate((lum - 0.5) * _Contrast + 0.5 + _Brightness);
-                float3 outc = lerp(lum.xxx, col, keep);
+                float lumRaw = dot(col, float3(0.299, 0.587, 0.114));
+                float lum = saturate((lumRaw - 0.5) * _Contrast + 0.5 + _Brightness);
+                // Kiwi kırmızısı: doygunluğu artır ve karanlıkta kahveye dönmesin diye biraz aydınlat
+                float3 red = saturate(lerp(lumRaw.xxx, col, _RedSat) * _RedBright);
+                float3 outc = lerp(col, lerp(lum.xxx, red, keep), _ColorKeep);
 
                 // --- Vinyet ve gren ---
                 float2 v = i.uv - 0.5;

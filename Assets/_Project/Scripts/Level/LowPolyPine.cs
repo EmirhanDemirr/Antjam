@@ -55,7 +55,7 @@ namespace Antjam.Level
                 float t = k / (float)(tiers - 1);
                 float topY = Mathf.Lerp(baseY + 0.12f, 0.9f, t);
                 float radius = Mathf.Lerp(0.36f, 0.09f, Mathf.Pow(t, 0.85f)) * R(0.9f, 1.1f);
-                float droop = radius * R(0.55f, 0.75f);
+                float droop = radius * R(0.32f, 0.50f);
                 int blades = Mathf.RoundToInt(Mathf.Lerp(9f, 5f, t));
                 float twist = R(0f, Mathf.PI * 2f);
                 for (int b = 0; b < blades; b++)
@@ -64,7 +64,7 @@ namespace Antjam.Level
                     Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                     Vector3 side = Vector3.Cross(Vector3.up, dir);
                     float len = radius * R(0.85f, 1.1f);
-                    float width = len * R(0.42f, 0.55f);
+                    float width = len * R(0.78f, 0.96f);
 
                     // İki parçalı, ucu sarkan dal: kök → dirsek → sivri uç
                     Vector3 root = new Vector3(0f, topY, 0f) + dir * 0.015f;
@@ -117,6 +117,9 @@ namespace Antjam.Level
         {
             var m = new Mesh { name = name, hideFlags = HideFlags.DontSave };
             m.SetVertices(v);
+            var uv = new List<Vector2>(v.Count);
+            foreach (var p in v) uv.Add(new Vector2(p.x + 0.63f * p.z, p.y - 0.35f * p.z));
+            m.SetUVs(0, uv);
             m.SetTriangles(t, 0);
             m.RecalculateNormals();
             m.RecalculateBounds();

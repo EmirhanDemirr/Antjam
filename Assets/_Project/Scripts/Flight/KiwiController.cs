@@ -218,6 +218,8 @@ namespace Antjam.Flight
             {
                 visualBaseScale = visualRoot.localScale;
                 look = Core.KiwiLook.Apply(visualRoot);
+                // Oyuncu: kendiliğinden çırpmaz, süzülür; Space ile çırpınca (WingRig.TriggerFlap) kanatlar çırpar
+                if (look != null) look.autoFlapCycle = false;
             }
         }
 

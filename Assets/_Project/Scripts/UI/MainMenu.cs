@@ -11,13 +11,29 @@ namespace Antjam.UI
     /// Ana menü: göz hizasında kamera, kiwi 3/4 açıyla sol-öne süzülüyor, ağaçlı yamaç sonsuz akıyor.
     /// OYNA: kiwi kameranın yanından geçer, kamera dönüp arkasından takip eder, kiwi girdaplı çukura dalar → oyun sahnesi.
     /// </summary>
+    [ExecuteAlways] // düzenleme modunda Game görünümü menü kadrajını ve butonları gösterir (konumlama için)
     public class MainMenu : MonoBehaviour
     {
+        [Header("Elle konumlama")]
+        [Tooltip("Açıkken kiwinin sahnedeki konumu, dönüşü ve rig (bacak/ayak/kafa) pozu aynen kullanılır; " +
+                 "kod sadece üstüne hafif süzülme ekler. Kiwiyi Scene görünümünde taşı, Game görünümünde kadrajı gör.")]
+        public bool manualPose = true;
+        [Tooltip("Elle pozun üstüne eklenen süzülme/sallanma (0 = tamamen sabit)")]
+        [Range(0f, 1f)] public float idleMotion = 1f;
+
+        Vector3 restPos;
+        Quaternion restRot = Quaternion.identity;
+        KiwiLook menuLook;
+        float flightBob;
+        [Tooltip("Kiwinin etrafında hızı gösteren kızıl rüzgâr çizgileri")]
+        public bool speedStreaks = true;
+        SpeedStreaks streaks;
+
         public Transform kiwi;
         public WingRig kiwiWings;
         public Material debrisMaterial;
         public string gameScene = "Main";
-        public string gameTitle = "KIWI";
+        Texture2D titleLogo;
         public string gameSubtitle = "Kendi kanatlarını tasarla, rüzgârı arkana al.";
 
         [Header("Kadraj (referans açı)")]
@@ -49,6 +65,8 @@ namespace Antjam.UI
 
         void Start()
         {
+            if (!Application.isPlaying) return;
+            if (kiwi != null) { restPos = kiwi.position; restRot = kiwi.rotation; }
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -67,10 +85,17 @@ namespace Antjam.UI
             RenderSettings.fogColor = skyColor;
             RenderSettings.fogDensity = 0.012f;
 
+            if (kiwi != null && speedStreaks) streaks = SpeedStreaks.Attach(kiwi);
             if (kiwi != null)
             {
-                var look = KiwiLook.Apply(kiwi);
-                if (look != null) look.flying = 1f;
+                menuLook = KiwiLook.Apply(kiwi);
+                if (menuLook != null)
+                {
+                    menuLook.flying = 1f;
+                    menuLook.autoFlapCycle = true;   // birkaç çırpış, sonra süzülme
+                    // Elle pozda bacaklara dokunulmaz: sahnede nasıl ayarlandıysa öyle kalır (kanat ve kafa animasyonu üstüne eklenir)
+                    menuLook.animateLegs = !manualPose;
+                }
             }
             if (kiwiWings != null) kiwiWings.SetVisible(false);
 
@@ -90,30 +115,99 @@ namespace Antjam.UI
 
         void LateUpdate()
         {
+            if (!Application.isPlaying)
+            {
+                // Düzenleme modu: kamerayı oyundaki kadraja koy ki Game görünümü gerçek menüyü göstersin
+                if (cam == null) cam = Camera.main;
+                if (cam != null) PlaceCamera(true);
+                return;
+            }
             if (cam == null || playing) return;
-            // Göz hizası: kiwi ekranın (kiwiScreenX, kiwiScreenY) noktasında, en-boy oranı değişse de
+            PlaceCamera(false);
+        }
+
+        /// <summary>Göz hizası: dünya orijini ekranın (kiwiScreenX, kiwiScreenY) noktasında, en-boy oranı değişse de.</summary>
+        void PlaceCamera(bool onlyIfChanged)
+        {
+            if (onlyIfChanged && !Mathf.Approximately(cam.fieldOfView, fieldOfView)) cam.fieldOfView = fieldOfView;
             float halfH = cameraDistance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
             float halfW = halfH * cam.aspect;
             float ox = (kiwiScreenX - 0.5f) * 2f * halfW;
             float oy = (kiwiScreenY - 0.5f) * 2f * halfH;
-            cam.transform.position = new Vector3(-ox, -oy, -cameraDistance);
-            cam.transform.rotation = Quaternion.identity;
+            var p = new Vector3(-ox, -oy, -cameraDistance);
+            if (onlyIfChanged && (cam.transform.position - p).sqrMagnitude < 1e-8f && cam.transform.rotation == Quaternion.identity) return;
+            cam.transform.SetPositionAndRotation(p, Quaternion.identity);
         }
 
         void Update()
         {
+            if (!Application.isPlaying) return;
             t += Time.deltaTime;
             if (!playing && kiwi != null)
             {
-                kiwi.rotation = IdleRotation();
-                kiwi.position = new Vector3(Mathf.Sin(t * 0.7f) * 0.04f, Mathf.Sin(t * 1.1f) * 0.06f, 0f);
+                if (manualPose)
+                {
+                    float m = idleMotion;
+                    // Çırparken yükselir, süzülürken yavaşça alçalır; burun çırparken kalkar, süzülürken hafif iner
+                    float lift = menuLook != null ? menuLook.Lift : 0f;
+                    float flapping = menuLook != null ? menuLook.FlapAmount : 0f;
+                    flightBob += (lift * 0.55f - 0.07f) * Time.deltaTime;
+                    flightBob = Mathf.Lerp(flightBob, 0f, Time.deltaTime * 0.6f);
+                    flightBob = Mathf.Clamp(flightBob, -0.12f, 0.12f);
+                    float pitch = Mathf.Lerp(3f, -6f, flapping) - lift * 4f;
+                    kiwi.rotation = restRot * Quaternion.Euler(pitch * m + Mathf.Sin(t * 1.3f) * 2f * m, Mathf.Sin(t * 0.7f) * 4f * m, Mathf.Sin(t * 0.9f) * 5f * m);
+                    kiwi.position = restPos + new Vector3(Mathf.Sin(t * 0.7f) * 0.04f, flightBob + Mathf.Sin(t * 1.1f) * 0.02f, 0f) * m;
+                }
+                else
+                {
+                    kiwi.rotation = IdleRotation();
+                    kiwi.position = new Vector3(Mathf.Sin(t * 0.7f) * 0.04f, Mathf.Sin(t * 1.1f) * 0.06f, 0f);
+                }
+                FollowCursor();
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) Play();
             }
         }
 
+        [Header("Gaga imleci takip eder")]
+        [Tooltip("İmleç kafanın solundayken gaga ucu imlece döner; sağa geçince bırakır")]
+        public bool beakFollowsCursor = true;
+        [Tooltip("Takibin çalıştığı ekran bölgesi (1920x1080 referans; varsayılan: üç buton)")]
+        public Rect lookArea = new Rect(96f, 470f, 420f, 246f);
+        [Tooltip("Kafanın en fazla dönüşü (derece). Büyütünce deri bozulabilir.")]
+        [Range(5f, 40f)] public float lookMaxAngle = 22f;
+        [Tooltip("Hedef noktanın kamera-kiwi arasındaki yeri (0 = kamera, 1 = kiwi derinliği). Küçüldükçe ekrana daha çok bakar.")]
+        [Range(0.1f, 1f)] public float lookDepth = 0.45f;
+        [Tooltip("Gagayı imlecin biraz altına indir (m)")]
+        public float lookDown = 0.12f;
+
+        /// <summary>Fare imlecini kiwi derinliğindeki düzlemde dünya noktasına çevirip gagaya hedef verir.</summary>
+        void FollowCursor()
+        {
+            if (menuLook == null || cam == null) return;
+            if (!beakFollowsCursor) { menuLook.lookWeight = 0f; return; }
+            // Sadece üç butonun bulunduğu bölgede takip (1920x1080 referans: OYNA üstü → ÇIKIŞ altı), kenarlarda yumuşak bırakma.
+            // Dönüş küçük tutulur: kafa deforme olmasın.
+            menuLook.lookMaxAngle = lookMaxAngle;
+            Vector3 mouse = Input.mousePosition;
+            float s = Mathf.Min(Screen.width / UIKit.RefW, Screen.height / UIKit.RefH);
+            float ox = (Screen.width - UIKit.RefW * s) * 0.5f, oy = (Screen.height - UIKit.RefH * s) * 0.5f;
+            float gx = (mouse.x - ox) / s, gy = (Screen.height - mouse.y - oy) / s;
+            const float fall = 90f;
+            float wx = Mathf.Min(Mathf.InverseLerp(lookArea.xMin - fall, lookArea.xMin, gx), Mathf.InverseLerp(lookArea.xMax + fall, lookArea.xMax, gx));
+            float wy = Mathf.Min(Mathf.InverseLerp(lookArea.yMin - fall, lookArea.yMin, gy), Mathf.InverseLerp(lookArea.yMax + fall, lookArea.yMax, gy));
+            menuLook.lookWeight = Mathf.SmoothStep(0f, 1f, Mathf.Min(wx, wy));
+            // Hedef: imleç ışınının kamera ile kiwi arasındaki noktası → gaga imlece ve ekrana (oyuncuya) doğru bakar.
+            // lookDepth küçüldükçe daha çok ekrana döner; lookDown gagayı imlecin biraz altına indirir.
+            var ray = cam.ScreenPointToRay(mouse);
+            float kiwiDist = Vector3.Dot(kiwi.position - cam.transform.position, cam.transform.forward);
+            float along = kiwiDist * lookDepth / Mathf.Max(0.01f, Vector3.Dot(ray.direction, cam.transform.forward));
+            menuLook.lookTarget = ray.GetPoint(along) + Vector3.down * lookDown;
+        }
+
         void Play()
         {
-            if (playing) return;
+            if (menuLook != null) menuLook.lookWeight = 0f;
+            if (playing || !Application.isPlaying) return; // düzenleme modunda buton önizlemesi bir şey başlatmasın
             playing = true;
             StartCoroutine(PlayCinematic());
         }
@@ -241,8 +335,10 @@ namespace Antjam.UI
 
                 // Sol sütun: başlık, alt başlık, dikey buton dizisi
                 UIKit.Rect(new Rect(0, 0, 640, UIKit.RefH), new Color(0f, 0f, 0f, 0.35f));
-                var title = new GUIStyle(UIKit.Huge) { fontSize = 140, alignment = TextAnchor.MiddleLeft };
-                UIKit.Shadowed(new Rect(90, 120, 560, 170), gameTitle, title);
+                if (titleLogo == null)
+                    titleLogo = Resources.Load<Texture2D>("Antjam/KiwiTitle");
+                if (titleLogo != null)
+                    GUI.DrawTexture(new Rect(72, 101, 518, 178), titleLogo, ScaleMode.ScaleToFit, true);
                 UIKit.Rect(new Rect(96, 290, 90, 6), new Color(0.78f, 0.07f, 0.06f)); // kiwi kırmızısı çizgi
                 var sub = new GUIStyle(UIKit.Label) { fontSize = 28, fontStyle = FontStyle.Italic };
                 UIKit.Shadowed(new Rect(96, 312, 520, 90), gameSubtitle, sub);

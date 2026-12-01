@@ -52,34 +52,93 @@ namespace Antjam.Level
             generated = new GameObject("_Generated") { hideFlags = HideFlags.DontSave | HideFlags.NotEditable };
             generated.transform.SetParent(transform, false);
             CreatePart("Wall", BuildWall(), wallMaterial);
-            CreatePart("Floor", BuildFloor(), floorMaterial);
+            var floor = BuildFloor();
+            CreatePart("Floor", floor, floorMaterial);
+            if (decorate && floorMaterial != null) BuildGrass(floor);
             CreatePart("Rim", BuildRim(), floorMaterial);
 
             if (decorate)
             {
                 var mats = new PitDecorator.Materials
                 {
-                    rock = decorRock != null ? decorRock : (wallMaterial != null ? wallMaterial : RuntimeMat("Rock", 0.38f, 0.05f)),
-                    wood = decorWood != null ? decorWood : RuntimeMat("DeadWood", 0.22f, 0.1f),
-                    foliage = decorFoliage != null ? decorFoliage : RuntimeMat("Foliage", 0.3f, 0.02f),
-                    metal = decorMetal != null ? decorMetal : RuntimeMat("Scrap", 0.5f, 0.45f, 0.7f),
-                    reed = decorReed != null ? decorReed : RuntimeMat("Reed", 0.55f, 0.05f),
+                    rock = decorRock != null ? decorRock : (wallMaterial != null ? wallMaterial : RuntimeMat("Rock", new Color(0.70f, 0.61f, 0.47f), 0.05f)),
+                    wood = decorWood != null ? decorWood : RuntimeMat("DeadWood", new Color(0.52f, 0.34f, 0.20f), 0.1f),
+                    foliage = decorFoliage != null ? decorFoliage : RuntimeMat("Foliage", new Color(0.32f, 0.61f, 0.34f), 0.02f),
+                    metal = decorMetal != null ? decorMetal : RuntimeMat("Scrap", Color.gray, 0.45f, 0.7f),
+                    reed = decorReed != null ? decorReed : RuntimeMat("Reed", new Color(0.88f, 0.72f, 0.34f), 0.05f),
                 };
                 PitDecorator.Build(this, generated.transform, mats, decorDensity);
             }
         }
 
-        static Material RuntimeMat(string name, float gray, float gloss, float metallic = 0f)
+        static Material RuntimeMat(string name, Color tint, float gloss, float metallic = 0f)
         {
             var m = new Material(Shader.Find("Standard")) { name = name, hideFlags = HideFlags.DontSave, enableInstancing = true };
-            m.color = new Color(gray, gray, gray);
+            m.color = tint;
             m.SetFloat("_Glossiness", gloss);
             m.SetFloat("_Metallic", metallic);
             return m;
         }
 
+        Mesh grassMesh;
+
+        void BuildGrass(Mesh floor)
+        {
+            var random = new System.Random(seed ^ 1951);
+            float Sample() => (float)random.NextDouble();
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var windWeights = new System.Collections.Generic.List<Vector3>();
+            var indices = new System.Collections.Generic.List<int>();
+            var points = floor.vertices;
+            var triangles = floor.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                Vector3 a = points[triangles[i]], b = points[triangles[i + 1]], c = points[triangles[i + 2]];
+                float area = Vector3.Cross(b - a, c - a).magnitude * 0.5f;
+                int clusters = Mathf.FloorToInt(area * 7f * decorDensity + Sample());
+                for (int j = 0; j < clusters; j++)
+                {
+                    float u = Sample(), v = Sample();
+                    if (u + v > 1f) { u = 1f - u; v = 1f - v; }
+                    Vector3 root = a + u * (b - a) + v * (c - a);
+                    float radius = new Vector2(root.x, root.z).magnitude;
+                    if (radius < lakeRadius + 4.5f || radius > WallRadius(Mathf.Atan2(root.z, root.x), 0f) + 0.3f) continue;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float angle = Sample() * Mathf.PI * 2f;
+                        Vector3 dir = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                        Vector3 side = Vector3.Cross(Vector3.up, dir) * (0.026f + Sample() * 0.032f);
+                        Vector3 basePos = root + dir * Sample() * 0.23f - Vector3.up * 0.035f;
+                        float h = 0.14f + Sample() * 0.22f;
+                        int n = vertices.Count;
+                        vertices.Add(basePos - side);
+                        vertices.Add(basePos + side);
+                        vertices.Add(basePos + (Vector3.up + dir * 0.48f) * h);
+                        // UV0.z carries bend weight. The ground uses ordinary two-component UVs.
+                        windWeights.Add(Vector3.zero);
+                        windWeights.Add(Vector3.zero);
+                        windWeights.Add(new Vector3(0f, 0f, h));
+                        indices.Add(n);
+                        indices.Add(n + 2);
+                        indices.Add(n + 1);
+                    }
+                }
+            }
+            grassMesh = new Mesh { name = "Meadow tufts", hideFlags = HideFlags.DontSave, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            grassMesh.SetVertices(vertices);
+            grassMesh.SetUVs(0, windWeights);
+            grassMesh.SetTriangles(indices, 0);
+            grassMesh.RecalculateNormals();
+            var grass = new GameObject("Meadow grass") { hideFlags = HideFlags.DontSave };
+            grass.transform.SetParent(generated.transform, false);
+            grass.AddComponent<MeshFilter>().sharedMesh = grassMesh;
+            var renderer = grass.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = floorMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         void Clear()
         {
+            if (grassMesh != null) { if (Application.isPlaying) Destroy(grassMesh); else DestroyImmediate(grassMesh); }
             if (generated == null) return;
             if (Application.isPlaying) Destroy(generated); else DestroyImmediate(generated);
             generated = null;

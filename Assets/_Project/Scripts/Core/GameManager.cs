@@ -43,6 +43,7 @@ namespace Antjam.Core
         {
             Time.timeScale = 1f;
             StylePostFX.Install();
+            Level.LowPolyProps.ReplaceLegacyProps(); // sahnedeki eski küre-ağaçlar → çam, Ledge altı → köşeli kaya
             Checkpoint = startBench != null ? startBench : Workbench.All.OrderBy(w => w.order).FirstOrDefault();
             kiwi.HardImpact += s => { cameraRig.Shake(Mathf.Clamp(s * 0.02f, 0.1f, 0.5f)); };
             kiwi.WingsBrokeEvent += () => hud.ShowMessage("Kanatların kırıldı!  [R] son tezgâha dön", 5f);

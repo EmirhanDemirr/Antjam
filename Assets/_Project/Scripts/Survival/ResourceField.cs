@@ -28,10 +28,11 @@ namespace Antjam.Survival
         void Start()
         {
             if (pit == null) { enabled = false; return; }
-            trunkMat = Mat(0.24f, 0.1f, 0f);
-            leafMat = Mat(0.34f, 0.04f, 0f);
-            metalMat = Mat(0.62f, 0.6f, 0.75f);
-            reedMat = Mat(0.55f, 0.05f, 0f);
+            trunkMat = Mat(new Color(0.49f, 0.32f, 0.19f), 0.1f, 0f);
+            leafMat = Mat(new Color(0.39f, 0.68f, 0.32f), 0.04f, 0f);
+            metalMat = Mat(new Color(0.55f, 0.64f, 0.65f), 0.6f, 0.75f);
+            reedMat = Mat(new Color(0.84f, 0.71f, 0.34f), 0.05f, 0f);
+            if (pit.floorMaterial != null) leafMat.mainTexture = pit.floorMaterial.mainTexture;
             foreach (var wb in Level.Workbench.All) blocked.Add(wb.transform.position);
 
             for (int i = 0; i < trees; i++) PlaceTree();
@@ -84,24 +85,20 @@ namespace Antjam.Survival
             var root = new GameObject("ReedBundle").transform;
             root.SetParent(transform, false);
             root.position = p;
-            for (int i = 0; i < 9; i++)
+            // Kamış kümesi: sivri yapraklar + koyu koçanlı saplar (göldeki düz sazlardan ayırt edilsin)
+            if (headMat == null) headMat = Mat(new Color(0.42f, 0.25f, 0.13f), 0.12f, 0f);
+            int clumps = Random.Range(2, 4);
+            for (int i = 0; i < clumps; i++)
             {
-                float h = Random.Range(1.1f, 2f);
-                var s = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Destroy(s.GetComponent<Collider>());
-                s.transform.SetParent(root, false);
-                s.transform.localPosition = new Vector3(Random.Range(-0.35f, 0.35f), h * 0.5f, Random.Range(-0.35f, 0.35f));
-                s.transform.localRotation = Quaternion.Euler(Random.Range(-12f, 12f), 0, Random.Range(-12f, 12f));
-                s.transform.localScale = new Vector3(0.05f, h * 0.5f, 0.05f);
-                s.GetComponent<Renderer>().sharedMaterial = reedMat;
+                LowPolyProps.Cattail(Random.Range(0, LowPolyProps.CattailVariants), out var leafMesh, out var headMesh);
+                var clump = new GameObject("Cattail").transform;
+                clump.SetParent(root, false);
+                clump.localPosition = i == 0 ? Vector3.zero : new Vector3(Random.Range(-0.5f, 0.5f), 0, Random.Range(-0.5f, 0.5f));
+                clump.localRotation = Quaternion.Euler(0, Random.Range(0f, 360f), 0);
+                clump.localScale = Vector3.one * (i == 0 ? Random.Range(1.9f, 2.3f) : Random.Range(1.3f, 1.8f));
+                Part(clump, leafMesh, reedMat);
+                Part(clump, headMesh, headMat);
             }
-            // Tepede lif püskülü: diğer sazlardan ayırt edilsin
-            var tuft = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(tuft.GetComponent<Collider>());
-            tuft.transform.SetParent(root, false);
-            tuft.transform.localPosition = Vector3.up * 1.9f;
-            tuft.transform.localScale = new Vector3(0.35f, 0.5f, 0.35f);
-            tuft.GetComponent<Renderer>().sharedMaterial = Mat(0.85f, 0.02f, 0f);
 
             var hv = root.gameObject.AddComponent<Harvestable>();
             hv.kind = Harvestable.Kind.Reed;
@@ -145,6 +142,16 @@ namespace Antjam.Survival
             hv.regrowTime = once ? 1e9f : 70f;
             hv.radius = 1.8f;
             return hv;
+        }
+
+        Material headMat;
+
+        static void Part(Transform parent, Mesh mesh, Material mat)
+        {
+            var go = new GameObject(mesh.name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
         }
 
         GameObject Prim(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale)
@@ -192,9 +199,9 @@ namespace Antjam.Survival
             hv.enabled = true;
         }
 
-        static Material Mat(float gray, float gloss, float metallic)
+        static Material Mat(Color tint, float gloss, float metallic)
         {
-            var m = new Material(Shader.Find("Standard")) { color = new Color(gray, gray, gray) };
+            var m = new Material(Shader.Find("Standard")) { color = tint };
             m.SetFloat("_Glossiness", gloss);
             m.SetFloat("_Metallic", metallic);
             return m;

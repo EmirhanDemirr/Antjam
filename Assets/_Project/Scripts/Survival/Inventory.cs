@@ -10,6 +10,13 @@ namespace Antjam.Survival
     {
         public static Inventory Instance { get; private set; }
 
+        /// <summary>
+        /// GELİŞTİRME: sınırsız malzeme. Açıkken her şey yapılabilir ve hiçbir şey harcanmaz.
+        /// Oyunda F4 ile aç/kapa. Jam teslimi öncesi false yapın.
+        /// </summary>
+        public static bool Unlimited = true;
+        public const int UnlimitedAmount = 999;
+
         [SerializeField] int wood = 2, metal = 0, fabric = 2;
 
         /// <summary>(kaynak, değişim miktarı)</summary>
@@ -18,7 +25,14 @@ namespace Antjam.Survival
         void Awake() { Instance = this; }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
-        public int Get(Resource r) => r == Resource.Wood ? wood : r == Resource.Metal ? metal : fabric;
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.F4)) Unlimited = !Unlimited;
+        }
+
+        public int Get(Resource r) => Unlimited ? UnlimitedAmount : Stored(r);
+
+        int Stored(Resource r) => r == Resource.Wood ? wood : r == Resource.Metal ? metal : fabric;
 
         public void Add(Resource r, int amount)
         {
@@ -32,11 +46,12 @@ namespace Antjam.Survival
             Changed?.Invoke(r, amount);
         }
 
-        public bool Has(int w, int m, int f) => wood >= w && metal >= m && fabric >= f;
+        public bool Has(int w, int m, int f) => Unlimited || (wood >= w && metal >= m && fabric >= f);
 
         public bool TrySpend(int w, int m, int f)
         {
             if (!Has(w, m, f)) return false;
+            if (Unlimited) return true; // geliştirme modunda harcama yok
             Add(Resource.Wood, -w);
             Add(Resource.Metal, -m);
             Add(Resource.Fabric, -f);
