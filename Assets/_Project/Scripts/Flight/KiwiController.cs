@@ -91,7 +91,25 @@ namespace Antjam.Flight
 
         // ---------------- Durum (HUD, ses, kamera okur) ----------------
         public Mode CurrentMode { get; private set; } = Mode.Ground;
-        public bool InputEnabled { get; set; } = true;
+        /// <summary>Oyuncu kontrolü açık mı. Sersemlemişken (Stun) false döner; ayarlanan değer sersemlikten bağımsız saklanır.</summary>
+        public bool InputEnabled { get => inputEnabled && stunTimer <= 0f; set => inputEnabled = value; }
+        bool inputEnabled = true;
+
+        // ---------------- Sersemleme (engele yavaş çarpınca) ----------------
+        float stunTimer, stunDuration;
+        public bool IsStunned => stunTimer > 0f;
+        /// <summary>0..1, sersemliğin kalan oranı</summary>
+        public float Stun01 => stunDuration > 0f ? Mathf.Clamp01(stunTimer / stunDuration) : 0f;
+        public event Action<float> Stunned;
+
+        /// <summary>Kiwi kısa süre kontrolsüz kalır (yalpalar), sonra oyuncu toparlar.</summary>
+        public void Stun(float seconds)
+        {
+            if (seconds <= 0f) return;
+            stunDuration = Mathf.Max(seconds, stunTimer);
+            stunTimer = stunDuration;
+            Stunned?.Invoke(seconds);
+        }
 
         /// <summary>Klavye yerine dışarıdan input (otopilot, test, AI rakip, tutorial demo).</summary>
         public bool UseExternalInput { get; set; }
@@ -128,6 +146,14 @@ namespace Antjam.Flight
         public event Action WingsBrokeEvent;
         public event Action UnfoldPopped;
         public event Action WallJumped;
+        /// <summary>Space ile güç alındığında (zıplama, kanat çırpma, duvardan sekme, suda atılma):
+        /// itkinin dünya yönü ve göreli gücü (≈1 tipik çırpma). Efektler için.</summary>
+        public event Action<Vector3, float> Boosted;
+
+        [Header("Suda atılma (Space)")]
+        public float waterDashSpeed = 7f;
+        public float waterDashCooldown = 0.7f;
+        float waterDashTimer;
 
         Rigidbody rb;
         float yaw, pitch, roll;
@@ -202,7 +228,12 @@ namespace Antjam.Flight
             }
             else rb.mass = bodyMass;
             Flaps = maxFlaps;
-            if (wingRig != null) wingRig.Build(design);
+            if (wingRig != null)
+            {
+                wingRig.Build(design);
+                // Tezgâhta craft edilince kanat kolda anında belirmesin, oluşarak gelsin
+                if (design != null) wingRig.PlayBuildAnimation();
+            }
         }
 
         /// <summary>Tasarım ekranında canlı önizleme: sadece görsel.</summary>
@@ -323,6 +354,9 @@ namespace Antjam.Flight
             Wind = WindField.Instance != null ? WindField.Instance.Sample(pos, out turb) : Vector3.zero;
             Turbulence = turb;
             flapCooldownTimer -= dt;
+            waterDashTimer -= dt;
+            if (stunTimer > 0f && CurrentMode != Mode.Air) stunTimer = 0f; // yere/suya inince sersemlik biter
+            stunTimer -= dt;
             airLockout -= dt;
 
             if (CurrentMode == Mode.Scripted)
@@ -418,10 +452,13 @@ namespace Antjam.Flight
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, jumpSpeed, rb.linearVelocity.z);
                 if (HasWings)
                 {
-                    rb.AddForce((Vector3.up * 0.6f + fwd * 0.8f).normalized * Stats.flapImpulse, ForceMode.Impulse);
+                    Vector3 jumpDir = (Vector3.up * 0.6f + fwd * 0.8f).normalized;
+                    rb.AddForce(jumpDir * Stats.flapImpulse, ForceMode.Impulse);
                     pitch = 10f;
                     if (wingRig != null) wingRig.TriggerFlap();
+                    Boosted?.Invoke(jumpDir, Stats.flapImpulse / 14f);
                 }
+                else Boosted?.Invoke(Vector3.up, 0.45f);
             }
         }
 
@@ -435,6 +472,15 @@ namespace Antjam.Flight
             float targetY = Lake.SurfaceY - 0.08f;
             float vy = Mathf.Lerp(v.y, (targetY - rb.position.y) * 4f, 6f * dt);
             Vector3 horiz = Vector3.MoveTowards(new Vector3(v.x, 0, v.z), move * swimSpeed, 6f * dt);
+
+            // Space: suda uçamazsın ama ileri atılırsın (sadece yatay; hız birkaç saniyede yüzme hızına döner)
+            if (jumpQueued && waterDashTimer <= 0f)
+            {
+                Vector3 dashDir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                horiz += dashDir * waterDashSpeed;
+                waterDashTimer = waterDashCooldown;
+                Boosted?.Invoke(dashDir, 0.7f);
+            }
             rb.linearVelocity = new Vector3(horiz.x, vy, horiz.z);
             // yerçekimini dengele
             rb.AddForce(-Physics.gravity * rb.mass);
@@ -517,6 +563,7 @@ namespace Antjam.Flight
             lastJumpTime = -10f; // aynı sıçramayla hemen yeniden yapışmasın
             if (wingRig != null && HasWings) wingRig.TriggerFlap();
             WallJumped?.Invoke();
+            Boosted?.Invoke(v.normalized, 0.8f);
         }
 
         void ExitWallRun()
@@ -551,9 +598,17 @@ namespace Antjam.Flight
                     pitch = Mathf.MoveTowards(pitch, pathPitch + 4f, autoTrimRate * dt);
                 }
                 if (Stalled) pitch = Mathf.MoveTowards(pitch, -35f, 45f * dt);
+                if (IsStunned)
+                {
+                    // Sersem: burun düşer, kiwi iki yana yalpalar; süre bittikçe sakinleşir
+                    float s = Stun01;
+                    pitch = Mathf.MoveTowards(pitch, -25f, 70f * dt);
+                    roll = Mathf.Sin(Time.time * 13f) * 40f * s;
+                    yaw += Mathf.Sin(Time.time * 7f) * 60f * s * dt;
+                }
                 pitch = Mathf.Clamp(pitch, -maxPitchDown, maxPitchUp);
 
-                roll = Mathf.MoveTowards(roll, rollInput * maxRoll, rollRate * agi * dt);
+                if (!IsStunned) roll = Mathf.MoveTowards(roll, rollInput * maxRoll, rollRate * agi * dt);
                 yaw += yawFromBank * Mathf.Sin(roll * Mathf.Deg2Rad) * Mathf.Clamp01(Airspeed / 6f) * dt;
             }
             else
@@ -607,12 +662,14 @@ namespace Antjam.Flight
                     UnfoldPopped?.Invoke();
                 }
 
-                if (flapQueued && Flaps >= 1f && flapCooldownTimer <= 0f && Tuck < 0.5f)
+                if (flapQueued && !IsStunned && Flaps >= 1f && flapCooldownTimer <= 0f && Tuck < 0.5f)
                 {
-                    rb.AddForce((up * 0.85f + fwd * 0.35f).normalized * Stats.flapImpulse, ForceMode.Impulse);
+                    Vector3 flapDir = (up * 0.85f + fwd * 0.35f).normalized;
+                    rb.AddForce(flapDir * Stats.flapImpulse, ForceMode.Impulse);
                     Flaps -= 1f;
                     flapCooldownTimer = flapCooldown;
                     if (wingRig != null) wingRig.TriggerFlap();
+                    Boosted?.Invoke(flapDir, Stats.flapImpulse / 14f);
                 }
                 Flaps = Mathf.Min(maxFlaps, Flaps + flapRechargePerSecond * dt);
 

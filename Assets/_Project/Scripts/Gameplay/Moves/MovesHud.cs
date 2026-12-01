@@ -104,7 +104,15 @@ namespace Antjam.Moves
                 Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(0f, 0f, 0f, 0.45f));
                 bool low = assist.Energy < _settings.energyRestart;
                 Color c = low ? new Color(1f, 0.45f, 0.35f, 0.95f) : assist.Thrusting ? Color.white : new Color(1f, 0.85f, 0.4f, 0.9f);
-                Fill(new Rect(bar.x, bar.y, bar.width * assist.Energy, bar.height), c);
+                if (assist.Exhausted)
+                {
+                    // Tükendi: çubuk boyunca kırmızı yanıp söner, kalan kilit süresiyle kısalır (Emir)
+                    float lockK = assist.ExhaustedTimer / Mathf.Max(0.01f, _settings.exhaustedLockSeconds);
+                    float blink = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8f));
+                    Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(1f, 0.1f, 0.08f, 0.35f * blink));
+                    Fill(new Rect(bar.x, bar.y, bar.width * lockK, bar.height), new Color(1f, 0.12f, 0.1f, 0.95f * blink));
+                }
+                else Fill(new Rect(bar.x, bar.y, bar.width * assist.Energy, bar.height), c);
                 _small.alignment = TextAnchor.MiddleRight;
                 Shadowed(new Rect(bar.x - 190f, bar.y - 12f, 176f, 32f), "ENERJİ", _small, new Color(1f, 1f, 1f, 0.75f));
                 if (assist.Hovering)

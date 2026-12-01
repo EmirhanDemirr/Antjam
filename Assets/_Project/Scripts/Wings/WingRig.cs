@@ -13,12 +13,23 @@ namespace Antjam.Wings
         public float flapAmplitude = 55f;
         public float flapDuration = 0.35f;
 
+        [Header("İnşa animasyonu (kanat takılınca)")]
+        [Tooltip("Bir kanadın omuzdan uca kadar oluşma süresi (sn)")]
+        public float buildDuration = 1.1f;
+        [Tooltip("Sol kanat sağdan bu kadar sonra başlar (sn)")]
+        public float buildStagger = 0.15f;
+        [Tooltip("İnşa sırasında kanadın hafif titremesi (derece)")]
+        public float buildWobble = 8f;
+
         MeshFilter rightMf, leftMf;
         MeshRenderer rightMr, leftMr;
         Material instMat;
         Mesh rightMesh, leftMesh;
         float flapTimer;
         bool broken;
+        float buildTime = -1f; // < 0: animasyon yok
+
+        public bool IsBuilding => buildTime >= 0f;
 
         public bool HasWings { get; private set; }
 
@@ -78,12 +89,61 @@ namespace Antjam.Wings
 
         public void TriggerFlap() { flapTimer = flapDuration; }
 
+        /// <summary>Kanatları omuzdan uca doğru, parça parça oluşuyormuş gibi büyütür.</summary>
+        public void PlayBuildAnimation()
+        {
+            if (!HasWings) return;
+            buildTime = 0f;
+            ApplyBuild(rightMf, 0f);
+            ApplyBuild(leftMf, 0f);
+        }
+
+        /// <param name="t">0..1 ilerleme</param>
+        static void ApplyBuild(MeshFilter mf, float t)
+        {
+            if (mf == null) return;
+            // Açıklık (omuzdan uca): hafif taşmayla yerine oturur
+            float span = EaseOutBack(t);
+            // Kalınlık ve kiriş biraz önden gelir: önce iskelet, sonra yüzey dolar gibi
+            float chord = Mathf.SmoothStep(0.25f, 1f, Mathf.Clamp01(t * 1.4f));
+            float thick = Mathf.SmoothStep(0.2f, 1f, Mathf.Clamp01(t * 1.8f));
+            mf.transform.localScale = new Vector3(Mathf.Max(0.001f, span), thick, chord);
+        }
+
+        static float EaseOutBack(float t)
+        {
+            t = Mathf.Clamp01(t);
+            const float c1 = 1.4f, c3 = c1 + 1f;
+            float u = t - 1f;
+            return 1f + c3 * u * u * u + c1 * u * u;
+        }
+
+        /// <summary>İnşa animasyonunu ilerletir; titreşim açısını döndürür (sağ, sol).</summary>
+        Vector2 TickBuild(float deltaTime)
+        {
+            if (buildTime < 0f) return Vector2.zero;
+            buildTime += deltaTime;
+            float d = Mathf.Max(0.05f, buildDuration);
+            float tr = Mathf.Clamp01(buildTime / d);
+            float tl = Mathf.Clamp01((buildTime - buildStagger) / d);
+            ApplyBuild(rightMf, tr);
+            ApplyBuild(leftMf, tl);
+
+            // Oluşurken küçük "tak-tak" titremeleri, sona doğru söner
+            float wr = Mathf.Sin(buildTime * 38f) * buildWobble * (1f - tr) * tr;
+            float wl = Mathf.Sin(buildTime * 38f + 1.3f) * buildWobble * (1f - tl) * tl;
+
+            if (tr >= 1f && tl >= 1f) buildTime = -1f;
+            return new Vector2(wr, wl);
+        }
+
         /// <param name="tuck01">Shift ile kanat katlama</param>
         /// <param name="turbulence">0..1 titreşim</param>
         public void UpdatePose(float tuck01, float turbulence, float deltaTime)
         {
             if (rightPivot == null || leftPivot == null) return;
 
+            Vector2 buildWob = TickBuild(deltaTime);
             float flap = 0f;
             if (flapTimer > 0f)
             {
@@ -98,8 +158,8 @@ namespace Antjam.Wings
             float fold = tuck01 * 82f;
             float flapMul = 1f - tuck01;
 
-            float rz = (dihedral + flap + flutterR) * flapMul - tuck01 * 18f;
-            float lz = (dihedral + flap + flutterL) * flapMul - tuck01 * 18f;
+            float rz = (dihedral + flap + flutterR + buildWob.x) * flapMul - tuck01 * 18f;
+            float lz = (dihedral + flap + flutterL + buildWob.y) * flapMul - tuck01 * 18f;
             if (broken) lz = -55f + flutterL * 2f;
 
             rightPivot.localRotation = Quaternion.Euler(0f, fold, rz);
