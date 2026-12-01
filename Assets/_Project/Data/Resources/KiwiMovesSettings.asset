@@ -14,21 +14,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Moves.KiwiMovesSettings
   diveEnabled: 1
   diveAccel: 11
+  diveChargeBoost: 0.8
   diveLightFactor: 0.85
   diveHeavyFactor: 1.3
   zoomEnabled: 1
-  zoomAccel: 6.5
-  zoomSeconds: 1.2
+  zoomMinDrop: 10
+  zoomBonus: 4
+  zoomBonusPerDrop: 0.1
+  zoomSeconds: 10
+  zoomLift: 0.55
+  zoomMaxAccel: 18
+  zoomArriveSpeed: 10
   sonicEnabled: 1
-  sonicChargeFromSpeed: 30
-  sonicSpeed: 40
-  sonicRearmSpeed: 26
-  sonicRadius: 26
+  sonicChargeFromSpeed: 26
+  sonicSpeed: 38
+  sonicRearmSpeed: 24
+  sonicRadius: 20
   sonicSurge: 6
   sonicStrikeWindow: 2.5
   strikeEnabled: 1
   strikeMinSpeed: 20
-  strikeReach: 1.3
+  strikeReach: 2
+  targetAssist: 1
+  targetRange: 75
+  targetLockAngle: 9
+  targetShowAngle: 45
+  strikeHoming: 45
+  sonicOnStrikeCharge: 0.6
   strikeBounce: 0.6
   strikeLift: 5
   debrisRespawnSeconds: 12
@@ -48,6 +60,54 @@ MonoBehaviour:
   ringBoost: 11
   ringRedirect: 0.5
   ringCooldown: 3
+  mouseAimDefault: 1
+  aimFullBankAngle: 30
+  aimFullPitchAngle: 12
+  aimStallAssist: 1
+  aimPullFromSpeed: 1
+  aimPullFullSpeed: 1.6
+  aimMaxLead: 110
+  thrustEnabled: 1
+  thrustAccel: 10
+  thrustMaxSpeed: 26
+  thrustCarry: 0.75
+  thrustBeatSeconds: 0.3
+  energyDrain: 0.16
+  energyClimbCost: 1.5
+  energyRecharge: 0.1
+  energyUpdraftFactor: 2.5
+  energyPerMove: 0.3
+  energyRestart: 0.2
+  hoverEnabled: 1
+  hoverSpeed: 9
+  hoverBrake: 24
+  hoverSink: 1.5
+  hoverLift: 30
+  hoverDrain: 0.05
+  hoverSinkEmpty: 4.5
+  scoreEnabled: 1
+  pointsNearMiss: 100
+  pointsPullUp: 100
+  pointsRing: 200
+  pointsStrike: 300
+  pointsSonicBurst: 500
+  pointsShockwave: 150
+  maxMultiplier: 10
+  pointsPerMetre: 10
+  parSeconds: 360
+  pointsPerSecondUnderPar: 20
+  bronzeScore: 4000
+  silverScore: 10000
+  goldScore: 20000
+  ghostEnabled: 1
+  tutorialEnabled: 1
+  tutorialSlowMo: 1
+  tutorialSlowScale: 0.35
+  tutorialSlowSeconds: 1.6
+  tutorialDiveHeight: 95
   hitStop: 1
   speedLines: 1
+  impactFx: 1
+  impactFxMinSpeed: 4
+  impactFxFullSpeed: 28
   hud: 1

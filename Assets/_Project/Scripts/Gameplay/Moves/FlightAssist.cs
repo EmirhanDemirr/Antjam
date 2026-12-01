@@ -7,7 +7,7 @@ namespace Antjam.Moves
 {
     /// <summary>
     /// Two things that make the flying forgiving:
-    ///   - Thrust (W with mouse aim, or left mouse button): the kiwi beats its wings hard and accelerates towards
+    ///   - Thrust (W with mouse aim, Q with keyboard flying): the kiwi beats its wings hard and accelerates towards
     ///     the aim, up as well as down. It runs on energy: climbing costs more, gliding and rising air give it
     ///     back, and every move (strike, near miss, ring, sonic burst) refills a part of it.
     ///   - Hover (S with mouse aim, or right mouse button): the wings spread wide, the kiwi brakes hard and then
@@ -75,7 +75,8 @@ namespace Antjam.Moves
             bool play = _kiwi.InputEnabled && Cursor.lockState == CursorLockMode.Locked;
             var aim = MouseAim.Instance;
             bool aiming = aim != null && aim.Active;
-            _thrustHeld = ForceThrust || (play && _settings.thrustEnabled && (Input.GetMouseButton(0) || (aiming && (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)))));
+            // W with mouse aim; with keyboard flying W is the nose, so thrust is Q there (the left button picks targets)
+            _thrustHeld = ForceThrust || (play && _settings.thrustEnabled && (aiming ? Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) : Input.GetKey(KeyCode.Q)));
             _hoverHeld = ForceHover || (play && _settings.hoverEnabled && (Input.GetMouseButton(1) || (aiming && (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)))));
         }
 
