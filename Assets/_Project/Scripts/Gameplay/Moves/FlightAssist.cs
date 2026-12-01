@@ -36,7 +36,7 @@ namespace Antjam.Moves
         KiwiMoves _moves;
         GameManager _game;
         bool _thrustHeld, _hoverHeld, _empty;
-        float _beat;
+        float _beat, _rest = 1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Instance = null; ForceThrust = ForceHover = false; }
@@ -138,6 +138,9 @@ namespace Antjam.Moves
                 Energy -= dt * _settings.energyDrain * (1f + climb * _settings.energyClimbCost);
                 if (Energy <= 0f) { Energy = 0f; _empty = true; ExhaustedTimer = _settings.exhaustedLockSeconds; }
 
+                // the first beat after a rest is the strong one
+                if (_rest > 0.5f) FlightAudio.Dash(0.55f);
+                _rest = 0f;
                 _beat -= dt;
                 if (_beat <= 0f)
                 {
@@ -147,7 +150,8 @@ namespace Antjam.Moves
                     MovesFx.ThrustPuff(_body.position - direction * 0.5f, -direction);
                 }
             }
-            else if (!Hovering)
+            if (!thrust) _rest += dt;
+            if (!thrust && !Hovering)
             {
                 _beat = 0f;
                 float gain = _settings.energyRecharge;

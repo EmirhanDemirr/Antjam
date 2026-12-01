@@ -37,6 +37,11 @@ namespace Antjam.Audio
         // the big moments: each has a synthesized version; a recording with this name replaces it
         public const string SonicBurst = "sonic_burst", FalconStrike = "falcon_strike", PullUp = "pull_up", NearMiss = "near_miss",
             Boost = "boost", ComboNote = "combo_note", ComboBreak = "combo_break", Splash = "splash";
+        // recordings that play next to the synth, not instead of it
+        /// <summary>A strong wing beat: take-off, and the first beat when thrust begins.</summary>
+        public const string WingDash = "wing_dash";
+        /// <summary>The deep body after a sonic burst or a strike.</summary>
+        public const string SonicSub = "sonic_sub";
     }
 
     /// <summary>
@@ -103,7 +108,7 @@ namespace Antjam.Audio
             State = default; ReportTime = -100f; HasReport = false;
             Wood = 0.34f; Metal = 0.33f; Fabric = 0.33f; Damage = 0f;
             BottomY = 0f; TopY = 100f; HasAltitudeRange = false; Crafting = false; MusicWanted = false; PendingFlap = 0f; SonicCharge = 0f; SonicByGame = NearMissByGame = false;
-            Combo01 = 0f; ComboStep = 0; SonicBurstCount = NearMissCount = ImpactCount = 0; WingLoad = 0f; s_reportGameTime = -100f; s_impactTime = -100f; s_impactPower = 0f;
+            Combo01 = 0f; ComboStep = 0; SonicBurstCount = NearMissCount = ImpactCount = 0; WingLoad = 0f; s_reportGameTime = -100f; s_impactTime = -100f; s_impactPower = 0f; s_subTime = -100f; s_dashTime = -100f;
             Speed01 = Vortex01 = Altitude01 = 0f; ReportCount = 0;
         }
 
@@ -177,11 +182,37 @@ namespace Antjam.Audio
             var settings = FlightAudioSettings.Get();
             var director = FlightAudioDirector.Instance;
             if (director != null && director.Synth != null) director.Synth.Duck(settings.sonicDuck, settings.sonicDuckSeconds);
-            PlayMoment(Moment.SonicBurst, Sfx.SonicBurst, power);
+            // with the recorded sub under it the synthesized boom steps back a little: one low end, not two
+            bool sub = Sub(1f);
+            PlayMoment(Moment.SonicBurst, Sfx.SonicBurst, power * (sub ? 0.75f : 1f));
+        }
+
+        static float s_subTime = -100f, s_dashTime = -100f;
+
+        // the recorded sub: once per moment, even when a burst and a strike come together
+        static bool Sub(float volume)
+        {
+            if (!Has(Sfx.SonicSub)) return false;
+            if (Time.unscaledTime - s_subTime < 1.2f) return true;
+            s_subTime = Time.unscaledTime;
+            Play(Sfx.SonicSub, volume);
+            return true;
+        }
+
+        /// <summary>A strong wing beat (take-off, the start of thrust). Only heard once the recording is there.</summary>
+        public static void Dash(float volume = 1f)
+        {
+            if (Time.unscaledTime - s_dashTime < 0.6f) return;
+            s_dashTime = Time.unscaledTime;
+            Play(Sfx.WingDash, volume);
         }
 
         /// <summary>The dive attack leaving: the air being cut. power 0..1 from the dive speed.</summary>
-        public static void FalconStrike(float power = 1f) { PlayMoment(Moment.FalconStrike, Sfx.FalconStrike, power); }
+        public static void FalconStrike(float power = 1f)
+        {
+            PlayMoment(Moment.FalconStrike, Sfx.FalconStrike, power);
+            Sub(0.45f + 0.2f * Mathf.Clamp01(power));
+        }
 
         /// <summary>Pulling out of a dive: squeezed air under the wing, the wing answering.</summary>
         public static void PullUp(float power = 1f)

@@ -75,8 +75,8 @@ namespace Antjam.Audio
         uint _seed = 0x1F123BB5u;
 
         // charge
-        float _charge, _cPh1, _cPh2, _cTrem;
-        WindSynthCore.Svf _cL, _cR;
+        float _charge, _cPh1, _cPh2, _cPh3, _cPh4, _cTrem, _cVib;
+        WindSynthCore.Svf _cL, _cR, _cToneL, _cToneR;
 
         public MomentSynthCore(int sampleRate) { _rate = Math.Max(8000, sampleRate); }
 
@@ -138,8 +138,17 @@ namespace Antjam.Audio
             _charge += (chargeTarget - _charge) * (1f - MathF.Exp(-frames * dt / 0.06f));
             float c = _charge;
             bool charging = c > 0.003f;
-            float cHz = 150f * MathF.Pow(2f, 1.8f * c), cGain = MathF.Pow(c, 1.6f) * 0.045f * tuning.sonicCharge, cTremHz = 7f + 24f * c;
-            if (charging) { _cL.Set(1800f + 4200f * c, 3f, _rate); _cR.Set(2000f + 4400f * c, 3f, _rate); }
+            // a riser: two detuned saws and a fifth through a filter that opens, climbing two octaves, shaking
+            // faster and faster, with a hiss sweeping up over it and a low swell under it
+            float cHz = 98f * MathF.Pow(2f, 2.1f * c);
+            float cGain = MathF.Pow(c, 1.25f) * 0.035f * tuning.sonicCharge;
+            float cTremHz = 6f + 30f * c * c, cVibHz = 5.5f + 4f * c;
+            float cCut = 350f * MathF.Pow(2f, 4.3f * c);
+            if (charging)
+            {
+                _cToneL.Set(cCut, 2.2f + 2.5f * c, _rate); _cToneR.Set(cCut * 1.06f, 2.2f + 2.5f * c, _rate);
+                _cL.Set(900f + 8000f * c * c, 2.5f, _rate); _cR.Set(1000f + 8500f * c * c, 2.5f, _rate);
+            }
 
             for (int f = 0; f < frames; f++)
             {
@@ -148,15 +157,21 @@ namespace Antjam.Audio
 
                 if (charging)
                 {
-                    _cPh1 += cHz * dt; if (_cPh1 >= 1f) _cPh1 -= 1f;
-                    _cPh2 += cHz * 1.503f * dt; if (_cPh2 >= 1f) _cPh2 -= 1f;
+                    _cVib += cVibHz * dt; if (_cVib >= 1f) _cVib -= 1f;
+                    float bend = 1f + 0.012f * c * MathF.Sin(6.2831853f * _cVib);
+                    _cPh1 += cHz * bend * dt; if (_cPh1 >= 1f) _cPh1 -= 1f;
+                    _cPh2 += cHz * 1.007f * bend * dt; if (_cPh2 >= 1f) _cPh2 -= 1f;
+                    _cPh3 += cHz * 1.4983f * bend * dt; if (_cPh3 >= 1f) _cPh3 -= 1f;
+                    _cPh4 += cHz * 0.5f * dt; if (_cPh4 >= 1f) _cPh4 -= 1f;
                     _cTrem += cTremHz * dt; if (_cTrem >= 1f) _cTrem -= 1f;
-                    float x1 = 6.2831853f * _cPh1, x2 = 6.2831853f * _cPh2;
-                    float tone1 = MathF.Sin(x1) + 0.3f * MathF.Sin(2f * x1), tone2 = MathF.Sin(x2) + 0.25f * MathF.Sin(2f * x2);
-                    float trem = 1f - 0.5f * c * (0.5f + 0.5f * MathF.Sin(6.2831853f * _cTrem));
-                    float air = c * 9f;
-                    l += (tone1 + 0.6f * tone2 + _cL.Band(nL) * air) * cGain * trem;
-                    r += (0.6f * tone1 + tone2 + _cR.Band(nR) * air) * cGain * trem;
+                    float saw1 = 2f * _cPh1 - 1f, saw2 = 2f * _cPh2 - 1f, saw3 = 2f * _cPh3 - 1f;
+                    _cToneL.Tick(saw1 + 0.45f * saw3, out float toneL, out _);
+                    _cToneR.Tick(saw2 + 0.45f * saw3, out float toneR, out _);
+                    float sub = MathF.Sin(6.2831853f * _cPh4) * (0.9f - 0.5f * c);
+                    float trem = 1f - (0.15f + 0.4f * c) * (0.5f + 0.5f * MathF.Sin(6.2831853f * _cTrem));
+                    float air = 5f + 22f * c;
+                    l += (toneL * 0.8f + 0.25f * toneR + sub + _cL.Band(nL) * air) * cGain * trem;
+                    r += (toneR * 0.8f + 0.25f * toneL + sub + _cR.Band(nR) * air) * cGain * trem;
                 }
 
                 for (int i = 0; i < Voices; i++)
