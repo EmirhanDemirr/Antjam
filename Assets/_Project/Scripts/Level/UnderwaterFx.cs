@@ -19,8 +19,9 @@ namespace Antjam.Level
         [Range(0f, 1f)] public float underwaterVignette = 0.85f;
 
         [Header("Kiwi suda yüzerken")]
-        [Range(0f, 1f)] public float swimmingAlpha = 0.22f;
-        [Range(0f, 1f)] public float swimmingVignette = 0.45f;
+        // Yüzerken ortam kararmasın (göl zaten koyu; StylePostFX'in vinyeti de var). Sadece çok hafif kenar.
+        [Range(0f, 1f)] public float swimmingAlpha = 0f;
+        [Range(0f, 1f)] public float swimmingVignette = 0.15f;
 
         [Tooltip("Geçiş hızı (1/sn)")]
         public float fadeSpeed = 4f;

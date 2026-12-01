@@ -70,11 +70,34 @@ namespace Antjam.Level
                 tris[i * 3 + 1] = (i + 1) % seg + 1;
                 tris[i * 3 + 2] = i + 1;
             }
+            // Antjam/Water shader'ı için teğet uzayı: tangent = dünya X, binormal = dünya Z (w = -1)
+            var tangents = new Vector4[verts.Length];
+            var normals = new Vector3[verts.Length];
+            for (int i = 0; i < verts.Length; i++) { tangents[i] = new Vector4(1, 0, 0, -1); normals[i] = Vector3.up; }
             var m = new Mesh { name = "Water", hideFlags = HideFlags.DontSave };
             m.vertices = verts;
             m.triangles = tris;
-            m.RecalculateNormals();
+            m.normals = normals;
+            m.tangents = tangents;
+            m.RecalculateBounds();
             mf.sharedMesh = m;
+
+            // Göl merkezi ve yarıçapı shader'a (spiral girdap ve kıyı köpüğü için)
+            var mpb = new MaterialPropertyBlock();
+            float inner = radius, outer = R;
+            if (pit != null)
+            {
+                float waterY = pit.transform.InverseTransformPoint(transform.position).y;
+                for (int i = 0; i < 12; i++)
+                {
+                    float mid = (inner + outer) * 0.5f;
+                    if (pit.FloorHeight(mid) < waterY) inner = mid; else outer = mid;
+                }
+            }
+            mpb.SetFloat("_ShoreRadius", outer);
+            mpb.SetFloat("_Radius", radius);
+            mpb.SetVector("_Center", new Vector4(transform.position.x, transform.position.y, transform.position.z, 1f));
+            mr.SetPropertyBlock(mpb);
         }
     }
 }

@@ -34,7 +34,7 @@ namespace Antjam.EditorTools
         public static void Run()
         {
             var mats = new Mats();
-            var kiwiVisual = BuildKiwiVisualPrefab(mats);
+            var kiwiVisual = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/KiwiVisual.prefab");
             var kiwi = BuildKiwiPrefab(kiwiVisual, mats);
             var bench = BuildWorkbenchPrefab(mats);
             var ledge = BuildLedgePrefab(mats);
@@ -136,31 +136,6 @@ namespace Antjam.EditorTools
             go.GetComponent<Renderer>().sharedMaterial = mat;
             if (!keepCollider) Object.DestroyImmediate(go.GetComponent<Collider>());
             return go;
-        }
-
-        static GameObject BuildKiwiVisualPrefab(Mats m)
-        {
-            var root = new GameObject("KiwiVisual");
-            Prim(PrimitiveType.Sphere, "Body", root.transform, Vector3.zero, new Vector3(0.62f, 0.55f, 0.72f), m.kiwiBody);
-            Prim(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0, 0.2f, 0.34f), Vector3.one * 0.3f, m.kiwiBody);
-            Prim(PrimitiveType.Cylinder, "Beak", root.transform, new Vector3(0, 0.14f, 0.69f), new Vector3(0.04f, 0.22f, 0.04f), m.beak, new Vector3(100, 0, 0));
-            Prim(PrimitiveType.Sphere, "Eye_L", root.transform, new Vector3(-0.085f, 0.25f, 0.45f), Vector3.one * 0.05f, m.eye);
-            Prim(PrimitiveType.Sphere, "Eye_R", root.transform, new Vector3(0.085f, 0.25f, 0.45f), Vector3.one * 0.05f, m.eye);
-            Prim(PrimitiveType.Cylinder, "Leg_L", root.transform, new Vector3(-0.1f, -0.28f, 0.02f), new Vector3(0.035f, 0.1f, 0.035f), m.leg);
-            Prim(PrimitiveType.Cylinder, "Leg_R", root.transform, new Vector3(0.1f, -0.28f, 0.02f), new Vector3(0.035f, 0.1f, 0.035f), m.leg);
-            Prim(PrimitiveType.Cube, "Foot_L", root.transform, new Vector3(-0.1f, -0.37f, 0.07f), new Vector3(0.09f, 0.02f, 0.14f), m.leg);
-            Prim(PrimitiveType.Cube, "Foot_R", root.transform, new Vector3(0.1f, -0.37f, 0.07f), new Vector3(0.09f, 0.02f, 0.14f), m.leg);
-            // Mekanik kanat bağlantısı (sırt çantası)
-            Prim(PrimitiveType.Cube, "Harness", root.transform, new Vector3(0, 0.2f, -0.02f), new Vector3(0.5f, 0.08f, 0.22f), m.metal);
-
-            new GameObject("WingPivot_R").transform.SetParent(root.transform, false);
-            root.transform.Find("WingPivot_R").localPosition = new Vector3(0.26f, 0.16f, 0.0f);
-            new GameObject("WingPivot_L").transform.SetParent(root.transform, false);
-            root.transform.Find("WingPivot_L").localPosition = new Vector3(-0.26f, 0.16f, 0.0f);
-
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabDir + "/KiwiVisual.prefab");
-            Object.DestroyImmediate(root);
-            return prefab;
         }
 
         static GameObject BuildKiwiPrefab(GameObject visualPrefab, Mats m)
