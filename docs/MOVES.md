@@ -31,12 +31,39 @@ Kanat tasarımı hâlâ belirleyici: çevik kanat nişana hızlı döner, ağır
 | Tuş | İşlev |
 |---|---|
 | Fare | Nişan (ekrandaki köşeli işaret). Küçük nokta kiwi'nin gerçekte gittiği yönü gösterir |
+| **W** (ya da sol tık) | **İtki:** kanat çırparak nişana doğru hızlan, yukarı da aşağı da. Enerji harcar |
+| **S** (ya da sağ tık) | **Fren / süzülme:** kanatları aç, bir anda yavaşla, sonra çok yavaş batarak süzül |
 | Shift | Kanatları kapat, dal |
-| Space | Kanat çırp |
-| A / D, W / S | Nişanın üstüne ek yatış / burun (isteğe bağlı) |
+| Space | Tek kanat çırpışı (oyunun kendi üç hakkı) |
+| A / D | Nişanın üstüne ek yatış (isteğe bağlı) |
 | **F2** | Fareyle nişan ↔ klavyeyle uçuş. Seçim hatırlanır |
 
+Klavye modunda (F2) W/S eskisi gibi burun kontrolüdür; itki sol tık, fren sağ tıktır.
+
+### İtki ve enerji
+
+- İtki nişan yönünde 10 m/s² verir, ağırlığın bir kısmını da taşır; çırparak en fazla 26 m/s'ye çıkılır.
+  Daha hızlısı (sonic burst) için hâlâ dalış gerekir.
+- **Enerji:** düz itki depoyu yaklaşık 6 saniyede, dik tırmanış 2,5-3,5 saniyede bitirir. İtki yokken 10 saniyede
+  dolar, yükselen havada 2,5 kat hızlı. Her hareket (strike, near miss, halka, sonic burst, pull-up) %30 doldurur.
+  Yere inince tamamen dolar. Bitince itki, depo %20'ye dolana kadar çalışmaz.
+- **Süzülme** aynı enerjiden yavaşça harcar (tam depo 20 saniye). Havaya göre 1,5 m/s batar; yükselen hava bundan
+  güçlüyse kiwi yükselir. Enerji bitince yine frenler ama 4,5 m/s batar.
+
+Ölçüm (otopilot, Dengeli kanat):
+
+| Deneme | Sonuç |
+|---|---|
+| Düz itki, 3 sn | 12 → 18 m/s, +11 m, enerji %100 → %52 |
+| 35° yukarı itki, depo bitene kadar | 3,3 sn, +35 m |
+| Fren, 26 m/s'den | 0,45 sn'de 11 m/s'nin altı |
+| Süzülme, yükselen hava halkasında, depo bitene kadar | 20 sn, +52 m; sonra batmaya başlar |
+
+Bu ikisi oyunu belirgin biçimde kolaylaştırır: çukurdan artık yalnızca itki ve dinlenme döngüleriyle de çıkılabilir.
+Fazla kolay gelirse `energyDrain`, `energyClimbCost` ve `hoverDrain` yükseltilir; `thrustEnabled` / `hoverEnabled` kapatır.
+
 - Yerde, suda ve duvar koşusunda kontroller eskisi gibi (klavye); fareyle nişan yalnızca havada devreye girer.
+- Oyunun ilk uçuştaki ipucu klavye kontrollerini sayıyor; fare modundayken hemen ardından yeni kontrollerin ipucu gösterilir.
 - **Tutunma yardımı:** burun, kanadın tutunmayı kaybedeceği kadar yukarı çekilmez. Hızın varken sert çekebilirsin,
   yavaşken burun süzülme açısında tutulur: tırmanmak için hız harcaman gerekir. `aimStallAssist` ile kapatılır.
 - İlk açılıştaki varsayılan: `KiwiMovesSettings` > `mouseAimDefault` (şu an açık).

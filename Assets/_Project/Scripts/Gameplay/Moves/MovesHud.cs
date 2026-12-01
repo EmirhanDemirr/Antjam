@@ -65,7 +65,7 @@ namespace Antjam.Moves
                 // speed bar, bottom centre: fills towards the sonic mark
                 float full = _settings.sonicSpeed * 1.15f;
                 float k = Mathf.Clamp01(_moves.Airspeed / full), mark = _settings.sonicSpeed / full;
-                var bar = new Rect(W * 0.5f - 200f, H - 52f, 400f, 14f);
+                var bar = new Rect(W * 0.5f - 200f, H - 70f, 400f, 14f);
                 Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(0f, 0f, 0f, 0.45f));
                 float charge = _moves.SonicCharge;
                 Color fill = !_moves.SonicArmed ? new Color(0.6f, 0.6f, 0.6f, 0.8f)
@@ -89,6 +89,24 @@ namespace Antjam.Moves
                 Fill(new Rect(timer.x + timer.width * (1f - _moves.ComboTimeLeft01), timer.y, timer.width * _moves.ComboTimeLeft01, timer.height), new Color(1f, 1f, 1f, 0.9f));
             }
 
+            // energy for thrust, under the speed bar
+            var assist = FlightAssist.Instance;
+            if (assist != null && flying && _settings.thrustEnabled && _settings.energyDrain > 0f)
+            {
+                var bar = new Rect(W * 0.5f - 200f, H - 30f, 400f, 8f);
+                Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(0f, 0f, 0f, 0.45f));
+                bool low = assist.Energy < _settings.energyRestart;
+                Color c = low ? new Color(1f, 0.45f, 0.35f, 0.95f) : assist.Thrusting ? Color.white : new Color(1f, 0.85f, 0.4f, 0.9f);
+                Fill(new Rect(bar.x, bar.y, bar.width * assist.Energy, bar.height), c);
+                _small.alignment = TextAnchor.MiddleRight;
+                Shadowed(new Rect(bar.x - 190f, bar.y - 12f, 176f, 32f), "ENERJİ", _small, new Color(1f, 1f, 1f, 0.75f));
+                if (assist.Hovering)
+                {
+                    _small.alignment = TextAnchor.MiddleLeft;
+                    Shadowed(new Rect(bar.x + bar.width + 14f, bar.y - 34f, 300f, 32f), "SÜZÜLME", _small, new Color(0.55f, 1f, 0.9f, 0.95f));
+                }
+            }
+
             // mouse aim: a ring where the player is aiming, a dot where the kiwi is actually going
             var aim = MouseAim.Instance;
             if (aim != null && flying)
@@ -104,7 +122,7 @@ namespace Antjam.Moves
                 if (aim.Available)
                 {
                     _small.alignment = TextAnchor.MiddleRight;
-                    Shadowed(new Rect(W - 420f, H - 132f, 400f, 30f), MouseAim.Enabled ? "F2: fare ile nişan (açık)" : "F2: klavye ile uçuş (açık)", _small, new Color(1f, 1f, 1f, 0.55f));
+                    Shadowed(new Rect(W - 620f, H - 132f, 600f, 30f), MouseAim.Enabled ? "W: çırp   S: fren / süzül   F2: klavye modu" : "Sol tık: çırp   Sağ tık: fren   F2: fare modu", _small, new Color(1f, 1f, 1f, 0.55f));
                 }
             }
 

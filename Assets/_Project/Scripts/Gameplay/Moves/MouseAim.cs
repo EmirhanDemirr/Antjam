@@ -7,8 +7,9 @@ namespace Antjam.Moves
 {
     /// <summary>
     /// Mouse-aim flying: the mouse points where to go, the kiwi banks and pitches there by itself, at its own
-    /// turning speed (so the wing design still decides how nimble it is). A/D and W/S still work on top, Shift
-    /// folds the wings, Space flaps. F2 switches between this and the plain keyboard flying, at any time.
+    /// turning speed (so the wing design still decides how nimble it is). A/D still bank on top, Shift folds the
+    /// wings, Space flaps; W and S are thrust and hover (see FlightAssist). F2 switches between this and the plain
+    /// keyboard flying, at any time.
     ///
     /// How it stays out of the game code: while it is active in the air it drives the KiwiController through the
     /// controller's own external-input door (UseExternalInput / ExternalMove / ExternalTuck / ExternalFlap).
@@ -52,6 +53,8 @@ namespace Antjam.Moves
         float _aimYaw, _aimPitch;
         Vector2 _mouse;
         bool _forcedAim;
+        bool _helpShown;
+        float _helpAt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Instance = null; s_loaded = false; }
@@ -104,6 +107,15 @@ namespace Antjam.Moves
                 _fresh = true;
                 _kiwi.UseExternalInput = true;
                 if (!_forcedAim) { _aimYaw = _kiwi.Yaw; _aimPitch = PathPitch(); }
+                if (!_helpShown) { _helpShown = true; _helpAt = Time.unscaledTime + 0.3f; }
+            }
+
+            // the game's own first-flight hint lists the keyboard controls: follow it with the ones in use now
+            if (_helpAt > 0f && Time.unscaledTime >= _helpAt)
+            {
+                _helpAt = 0f;
+                var hud = FindAnyObjectByType<GameHUD>();
+                if (hud != null) hud.ShowMessage("Fare: nişan al  ·  W: çırp, nişana doğru hızlan (enerji)  ·  S: fren / süzül\nShift: kanatları kapat, dal  ·  bırak: fırla  ·  Space: tek çırpış  ·  F2: klavye modu", 10f);
             }
 
             // the mouse moves the aim (same axes and sensitivity as the rig's free look)
@@ -118,7 +130,6 @@ namespace Antjam.Moves
 
             // keys on top of it
             float keyRoll = Axis(KeyCode.D, KeyCode.A, KeyCode.RightArrow, KeyCode.LeftArrow);
-            float keyPitch = Axis(KeyCode.W, KeyCode.S, KeyCode.UpArrow, KeyCode.DownArrow);   // W = nose down
             bool tuck = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.Space)) _kiwi.ExternalFlap();
 
@@ -128,10 +139,13 @@ namespace Antjam.Moves
 
             // nose towards the aim's climb angle, but not so far above the flight path that the wing lets go
             float target = _aimPitch;
-            if (_settings.aimStallAssist && !tuck) target = Mathf.Min(target, PathPitch() + AllowedLift());
+            // (not while beating the wings: the thrust carries the kiwi, it may point where it is going)
+            var assist = FlightAssist.Instance;
+            bool thrusting = assist != null && assist.Thrusting;
+            if (_settings.aimStallAssist && !tuck && !thrusting) target = Mathf.Min(target, PathPitch() + AllowedLift());
             float pitch = Mathf.Clamp((target - _kiwi.Pitch) / Mathf.Max(1f, _settings.aimFullPitchAngle), -1f, 1f);   // + = nose up
 
-            _kiwi.ExternalMove = new Vector2(Mathf.Clamp(roll + keyRoll, -1f, 1f), Mathf.Clamp(-pitch + keyPitch, -1f, 1f));
+            _kiwi.ExternalMove = new Vector2(Mathf.Clamp(roll + keyRoll, -1f, 1f), Mathf.Clamp(-pitch, -1f, 1f));
             _kiwi.ExternalTuck = tuck;
         }
 

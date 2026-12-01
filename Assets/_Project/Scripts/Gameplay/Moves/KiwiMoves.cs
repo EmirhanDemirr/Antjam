@@ -100,6 +100,7 @@ namespace Antjam.Moves
             if (_settings.hud && GetComponent<MovesHud>() == null) gameObject.AddComponent<MovesHud>();
             if (_settings.speedLines) MovesFx.EnsureSpeedLines(this);
             if (GetComponent<MouseAim>() == null) gameObject.AddComponent<MouseAim>();
+            if (GetComponent<FlightAssist>() == null) gameObject.AddComponent<FlightAssist>();
         }
 
         void OnDestroy()
