@@ -36,6 +36,8 @@ namespace Antjam.Moves
         public int BestCombo { get; private set; }
         /// <summary>0..1 time left before the combo is lost.</summary>
         public float ComboTimeLeft01 => Combo > 0 ? Mathf.Clamp01(_comboTimer / Mathf.Max(0.1f, _settings.comboSeconds)) : 0f;
+        /// <summary>1 right after a sonic burst, falling to 0 as its strike window runs out.</summary>
+        public float StrikeWindow01 => Mathf.Clamp01(_strikeWindow / Mathf.Max(0.1f, _settings.sonicStrikeWindow));
         public int SonicBursts { get; private set; }
         public int Strikes { get; private set; }
         public int NearMisses { get; private set; }
@@ -57,7 +59,7 @@ namespace Antjam.Moves
         bool _sonicArmed = true;
         float _strikeWindow, _zoomTimer, _zoomPower, _comboTimer;
         bool _near;
-        float _nearCooldown, _impactTime = -10f;
+        float _nearCooldown, _impactTime = -10f, _impactFxTime = -10f;
         readonly RaycastHit[] _hits = new RaycastHit[8];
         readonly HashSet<Collider> _shattered = new HashSet<Collider>();
         readonly Collider[] _overlap = new Collider[64];
@@ -199,8 +201,7 @@ namespace Antjam.Moves
             FlightAudio.SonicBurst();
             _body.AddForce(direction * _settings.sonicSurge, ForceMode.VelocityChange);
             Vector3 position = _body.position;
-            MovesFx.ShockRing(position, direction, _settings.sonicRadius);
-            MovesFx.Flash(0.55f);
+            MovesFx.SonicBurst(position, direction, _settings.sonicRadius);
             MovesFx.FovPunch(16f);
             if (_settings.hitStop) MovesFx.HitStop(0.07f);
             if (_camera != null) _camera.Shake(0.6f);
@@ -247,6 +248,7 @@ namespace Antjam.Moves
                 _body.linearVelocity = v;
 
                 if (_camera != null) _camera.Shake(0.3f + 0.25f * power);
+                MovesFx.Flash(0.18f + 0.15f * power, MovesFx.Energy);
                 MovesFx.FovPunch(6f + 6f * power);
                 if (_settings.hitStop) MovesFx.HitStop(0.05f);
                 Register("STRIKE");
@@ -281,6 +283,20 @@ namespace Antjam.Moves
         }
 
         // ------------------------------------------------------------------ near miss
+
+        // every solid hit is felt, not only the ones hard enough to damage the wing
+        void OnCollisionEnter(Collision collision)
+        {
+            if (!_settings.impactFx || collision.contactCount == 0) return;
+            var mode = _kiwi.CurrentMode;
+            if (mode == KiwiController.Mode.Scripted || mode == KiwiController.Mode.Frozen) return;
+            var contact = collision.GetContact(0);
+            float impact = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
+            if (impact < _settings.impactFxMinSpeed || Time.time - _impactFxTime < 0.15f) return;
+            _impactFxTime = Time.time;
+            float power = Mathf.InverseLerp(_settings.impactFxMinSpeed, _settings.impactFxFullSpeed, impact);
+            MovesFx.Impact(contact.point, contact.normal, power, _camera, _settings.hitStop);
+        }
 
         void OnHardImpact(float speed)
         {
@@ -340,6 +356,7 @@ namespace Antjam.Moves
             Vector3 bent = Vector3.Slerp(speed > 0.5f ? v / speed : axis, axis, _settings.ringRedirect) * speed;
             _body.linearVelocity = bent + axis * _settings.ringBoost;
             FlightAudio.Boost(1f);
+            MovesFx.RingBurst(ring.transform.position, axis);
             MovesFx.FovPunch(9f);
             if (_camera != null) _camera.Shake(0.2f);
             Register("RING");

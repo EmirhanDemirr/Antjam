@@ -136,6 +136,7 @@ namespace Antjam.Moves
                     _beat = _settings.thrustBeatSeconds;
                     if (_kiwi.wingRig != null) _kiwi.wingRig.TriggerFlap();
                     FlightAudio.Flap(0.7f);
+                    MovesFx.ThrustPuff(_body.position - direction * 0.5f, -direction);
                 }
             }
             else if (!Hovering)
