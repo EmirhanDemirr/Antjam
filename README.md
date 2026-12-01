@@ -56,3 +56,19 @@ Kod: `Assets/_Project/Scripts/UI/SettingsMenu.cs` (statik, IMGUI). Çizmek için
 **Takıma not:** Ses sisteminize yeni bir kanal eklerseniz `SettingsMenu.Apply()` içine bağlayın.
 Değişen ortak dosyalar: `GameManager.cs` (Esc ayarları önce kapatır), `GameHUD.cs` (duraklatmada Ayarlar butonu),
 `MainMenu.cs` (Ayarlar butonu), `WindAudio.cs` (`volumeScale` çarpanı). Merge ederken bu dosyalarda çakışma olabilir.
+
+## Hub'a otomatik konma, kamera geçişi, yerde kanat animasyonu (Emir, `dev/emir`)
+
+- **Hub'a otomatik konma** (`Level/HubAutoLand.cs`, kiwiye kendiliğinden eklenir): kanatlı kiwi daha önce konmadığı bir hub'ın
+  checkpoint alanına (yatayda `checkpointRadius`, platformun 1 m altı – `checkpointAbove` üstü) girince kontrol 0,7–1,8 sn alınır,
+  kiwi o anki hızından başlayan yumuşak bir eğriyle tezgâhın önüne konar. Bu sırada rüzgâr etkilemez (Scripted mod).
+  Konulan / üstünde yürünen hub tekrar tetiklemez; R veya tezgâh ekranı konuşu iptal eder.
+- **Kamera geçişi** (`Core/CameraRig.cs`): hava ↔ yer kamerası arasında `modeBlendTime` (0,7 sn) süren yumuşak geçiş; Scripted mod
+  havadaki kamerayla izlenir. Respawn ve tezgâh dönüşünde geçiş yok (doğrudan kiwinin arkası). 0 = eski anlık geçiş.
+- **Yerde kanat animasyonu** (`Wings/WingRig.cs`, "Yerde / yürürken" ayarları): yerde/suda kanatlar hafif toplanıp sarkar, adımlarla
+  inip kalkar, dururken nefes alır gibi oynar. Sadece `rightPivot` / `leftPivot`'u döndürür; **yeni kiwi modelinde bu iki pivot
+  omuzlara konduğu sürece aynen çalışır**. `groundAnimation` kapatılınca eski davranış.
+- **Enerji (stamina) çubuğu** (`Gameplay/Moves/MovesHud.cs`): kanat takılıyken yerde de görünür, daha kalın ve alt kenardan yukarıda.
+
+**Takıma not:** Değişen ortak dosyalar: `KiwiController.cs` (`wingRig.SetGroundMotion` çağrısı), `CameraRig.cs`, `MovesHud.cs`, `WingRig.cs`.
+Merge ederken bu dosyalarda çakışma olabilir.
