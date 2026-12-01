@@ -97,6 +97,8 @@ namespace Antjam.Moves
         public float energyPerMove = 0.3f;
         [Tooltip("Enerji bitince itkinin yeniden çalışması için dolması gereken oran.")]
         public float energyRestart = 0.2f;
+        [Tooltip("Enerji tamamen bitince bu süre hiç dolmaz, çubuk kırmızı yanar (sn). (Emir)")]
+        public float exhaustedLockSeconds = 3f;
 
         [Header("Fren ve süzülme (fare modunda S ya da sağ tık)")]
         public bool hoverEnabled = true;
