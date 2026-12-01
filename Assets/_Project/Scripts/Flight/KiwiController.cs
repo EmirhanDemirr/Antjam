@@ -202,7 +202,12 @@ namespace Antjam.Flight
             }
             else rb.mass = bodyMass;
             Flaps = maxFlaps;
-            if (wingRig != null) wingRig.Build(design);
+            if (wingRig != null)
+            {
+                wingRig.Build(design);
+                // Tezgâhta craft edilince kanat kolda anında belirmesin, oluşarak gelsin
+                if (design != null) wingRig.PlayBuildAnimation();
+            }
         }
 
         /// <summary>Tasarım ekranında canlı önizleme: sadece görsel.</summary>
