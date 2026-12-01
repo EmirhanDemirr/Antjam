@@ -18,6 +18,17 @@ namespace Antjam.Core
         [Tooltip("Kiwi yatışının kameraya yansıma oranı")]
         public float rollFollow = 0.35f;
 
+        [Header("Fare")]
+        public float mouseSensitivity = 3f;
+        public bool invertY;
+        [Tooltip("Yerde kameranın dikey açı sınırları (derece, pozitif = yukarıdan bakar)")]
+        public float minPitch = -25f, maxPitch = 70f;
+        public float groundPitch = 18f;
+        public float groundPivotHeight = 0.7f;
+        [Tooltip("Havada fare bırakılınca kameranın arkaya dönmeden önce beklediği süre")]
+        public float recenterDelay = 1.5f;
+        public float recenterSpeed = 120f;
+
         [Header("FOV")]
         public float baseFov = 62f, maxFov = 86f;
         public float fovSpeedMin = 6f, fovSpeedMax = 35f;
@@ -30,7 +41,23 @@ namespace Antjam.Core
         Camera cam;
         Vector3 smoothFwd = Vector3.forward;
         float smoothRoll, shake, designerAngle, introAngle;
+        float orbitYaw, orbitPitch, airYawOffset, airPitchOffset, lastMouseTime;
+        bool wasAir, orbitInitialized;
         const int Mask = ~(1 << 2);
+
+        /// <summary>Fare sadece imleç kilitliyken kamerayı döndürür (UI tıklamaları kamerayı oynatmasın).</summary>
+        Vector2 ReadMouse()
+        {
+            if (Cursor.lockState != CursorLockMode.Locked) return Vector2.zero;
+            float y = Input.GetAxis("Mouse Y") * mouseSensitivity;
+            return new Vector2(Input.GetAxis("Mouse X") * mouseSensitivity, invertY ? y : -y);
+        }
+
+        Vector3 FlatForward()
+        {
+            Vector3 f = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            return f.sqrMagnitude > 0.001f ? f.normalized : Vector3.forward;
+        }
 
         void Awake()
         {
@@ -43,7 +70,15 @@ namespace Antjam.Core
             CurrentMode = m;
             if (target == null) return;
             if (m == Mode.Designer) designerAngle = target.Yaw + 145f;
-            if (m == Mode.Follow) smoothFwd = Quaternion.Euler(0, target.Yaw, 0) * Vector3.forward;
+            if (m == Mode.Follow)
+            {
+                smoothFwd = Quaternion.Euler(0, target.Yaw, 0) * Vector3.forward;
+                // Kamera kiwinin arkasından başlasın (respawn, tezgâh dönüşü)
+                orbitYaw = target.Yaw;
+                orbitPitch = groundPitch;
+                orbitInitialized = true;
+                wasAir = target.CurrentMode == KiwiController.Mode.Air;
+            }
             if (m == Mode.Intro) introAngle = 30f;
         }
 
@@ -60,25 +95,61 @@ namespace Antjam.Core
             {
                 case Mode.Follow:
                 {
-                    bool air = target.CurrentMode == KiwiController.Mode.Air;
-                    Vector3 yawFwd = Quaternion.Euler(0, target.Yaw, 0) * Vector3.forward;
-                    Vector3 desired = yawFwd;
+                    bool air = target.CurrentMode == KiwiController.Mode.Air || target.CurrentMode == KiwiController.Mode.WallRun;
+                    Vector2 mouse = ReadMouse();
+
                     if (air)
                     {
-                        Vector3 v = target.Velocity;
-                        desired = v.magnitude > 2f ? Vector3.Slerp(target.transform.forward, v.normalized, 0.5f) : target.transform.forward;
-                        fovTarget = Mathf.Lerp(baseFov, maxFov, Mathf.InverseLerp(fovSpeedMin, fovSpeedMax, v.magnitude));
-                    }
-                    smoothFwd = Vector3.Slerp(smoothFwd, desired, 1f - Mathf.Exp(-followSharpness * dt)).normalized;
+                        if (!wasAir) { airYawOffset = 0f; airPitchOffset = 0f; smoothFwd = FlatForward(); }
+                        // Havada: serbest bakış, bir süre fare kıpırdamazsa arkaya döner
+                        airYawOffset = Mathf.Clamp(airYawOffset + mouse.x, -170f, 170f);
+                        airPitchOffset = Mathf.Clamp(airPitchOffset + mouse.y, -40f, 50f);
+                        if (mouse.sqrMagnitude > 0.0001f) lastMouseTime = Time.unscaledTime;
+                        else if (Time.unscaledTime - lastMouseTime > recenterDelay)
+                        {
+                            airYawOffset = Mathf.MoveTowards(airYawOffset, 0f, recenterSpeed * dt);
+                            airPitchOffset = Mathf.MoveTowards(airPitchOffset, 0f, recenterSpeed * dt);
+                        }
 
-                    float dist = air ? airDistance : groundDistance;
-                    float height = air ? airHeight : groundHeight;
-                    Vector3 want = p - smoothFwd * dist + Vector3.up * height;
-                    transform.position = Collide(p + Vector3.up * 0.3f, want);
-                    Vector3 lookAt = p + smoothFwd * 3f + Vector3.up * 0.4f;
-                    smoothRoll = Mathf.Lerp(smoothRoll, air ? target.Roll * rollFollow : 0f, 1f - Mathf.Exp(-5f * dt));
-                    transform.rotation = Quaternion.LookRotation(lookAt - transform.position) * Quaternion.Euler(0, 0, -smoothRoll);
-                    if (air) shake = Mathf.Max(shake, target.Turbulence * turbulenceShake);
+                        Vector3 v = target.Velocity;
+                        Vector3 desired = v.magnitude > 2f ? Vector3.Slerp(target.transform.forward, v.normalized, 0.5f) : target.transform.forward;
+                        fovTarget = Mathf.Lerp(baseFov, maxFov, Mathf.InverseLerp(fovSpeedMin, fovSpeedMax, v.magnitude)) + target.Tuck * 6f;
+                        if (target.Folded) shake = Mathf.Max(shake, Mathf.InverseLerp(20f, 55f, v.magnitude) * 0.06f);
+                        smoothFwd = Vector3.Slerp(smoothFwd, desired, 1f - Mathf.Exp(-followSharpness * dt)).normalized;
+
+                        Quaternion baseRot = Quaternion.LookRotation(smoothFwd);
+                        Quaternion look = baseRot * Quaternion.Euler(airPitchOffset, airYawOffset, 0f);
+                        Vector3 want = p - look * Vector3.forward * airDistance + Vector3.up * airHeight;
+                        transform.position = Collide(p + Vector3.up * 0.3f, want);
+                        Vector3 lookAt = p + look * Vector3.forward * 3f + Vector3.up * 0.4f;
+                        float rollAmount = target.Roll * rollFollow * (1f - Mathf.Clamp01(Mathf.Abs(airYawOffset) / 60f));
+                        smoothRoll = Mathf.Lerp(smoothRoll, rollAmount, 1f - Mathf.Exp(-5f * dt));
+                        transform.rotation = Quaternion.LookRotation(lookAt - transform.position) * Quaternion.Euler(0, 0, -smoothRoll);
+                        shake = Mathf.Max(shake, target.Turbulence * turbulenceShake);
+                    }
+                    else
+                    {
+                        if (wasAir || !orbitInitialized)
+                        {
+                            // Havadan inince kamera olduğu yerden devam etsin
+                            orbitYaw = transform.eulerAngles.y;
+                            orbitPitch = groundPitch;
+                            orbitInitialized = true;
+                        }
+                        // Yerde: fare kamerayı kiwinin etrafında döndürür
+                        orbitYaw += mouse.x;
+                        orbitPitch = Mathf.Clamp(orbitPitch + mouse.y, minPitch, maxPitch);
+
+                        Quaternion q = Quaternion.Euler(orbitPitch, orbitYaw, 0f);
+                        Vector3 pivot = p + Vector3.up * groundPivotHeight;
+                        Vector3 want = pivot - q * Vector3.forward * groundDistance;
+                        transform.position = Collide(pivot, want);
+                        smoothRoll = Mathf.Lerp(smoothRoll, 0f, 1f - Mathf.Exp(-5f * dt));
+                        transform.rotation = Quaternion.LookRotation(pivot - transform.position);
+                        smoothFwd = FlatForward();
+                    }
+                    wasAir = air;
+                    target.CameraYaw = transform.eulerAngles.y;
                     break;
                 }
                 case Mode.Designer:

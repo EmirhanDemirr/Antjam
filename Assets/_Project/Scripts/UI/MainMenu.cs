@@ -1,3 +1,5 @@
+using Antjam.Core;
+using Antjam.Wind;
 using Antjam.Wings;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -5,7 +7,8 @@ using UnityEngine.SceneManagement;
 namespace Antjam.UI
 {
     /// <summary>
-    /// Ana menü: kiwi girdabın içinde sonsuz düşüşte. Yeşil sarmal çizgiler ve enkaz yukarı akar.
+    /// Ana menü: kiwi yandan, kadrajda büyük, ağaçlı bir yamaç boyunca aşağı süzülüyor.
+    /// Yamaç sonsuz akar; alan derinliği ve hız çizgileri hareket hissi verir.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
@@ -16,35 +19,68 @@ namespace Antjam.UI
         public string gameTitle = "KIWI";
         public string gameSubtitle = "Kendi kanatlarını tasarla, rüzgârı arkana al.";
 
-        Transform[] debris;
+        [Header("Kadraj")]
+        [Tooltip("Kiwinin ekrandaki yatay konumu (0 sol, 1 sağ)")]
+        public float kiwiScreenX = 0.6f;
+        public float kiwiScreenY = 0.48f;
+        public float cameraDistance = 2.5f;
+        public float fieldOfView = 40f;
+
+        [Header("Yamaç")]
+        public float slopeAngle = 24f;
+        public float fallSpeed = 14f;
+        public Color skyColor = new Color(0.82f, 0.84f, 0.86f);
+        [Tooltip("Kütüphaneden ağaç prefab'ları. Boşsa ArtLibrary, o da boşsa basit çamlar.")]
+        public GameObject[] treePrefabs;
+
+        Camera cam;
         float t;
 
         void Start()
         {
             Time.timeScale = 1f;
-            if (kiwiWings != null)
-            {
-                kiwiWings.Build(WingDesign.Default());
-                kiwiWings.SetBroken(true);
-            }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            cam = Camera.main;
 
-            debris = new Transform[14];
-            for (int i = 0; i < debris.Length; i++)
+            // Eski girdap çizgileri bu kompozisyonda yok
+            foreach (var s in FindObjectsByType<VortexSwirlLines>(FindObjectsInactive.Exclude)) s.gameObject.SetActive(false);
+
+            if (cam != null)
             {
-                var go = GameObject.CreatePrimitive(i % 2 == 0 ? PrimitiveType.Cube : PrimitiveType.Cylinder);
-                Destroy(go.GetComponent<Collider>());
-                go.transform.localScale = new Vector3(Random.Range(0.2f, 0.9f), Random.Range(0.1f, 0.4f), Random.Range(0.2f, 0.9f));
-                go.transform.position = RandomDebrisPos(Random.Range(-15f, 15f));
-                go.transform.rotation = Random.rotation;
-                if (debrisMaterial != null) go.GetComponent<Renderer>().sharedMaterial = debrisMaterial;
-                debris[i] = go.transform;
+                cam.fieldOfView = fieldOfView;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = skyColor;
             }
+            RenderSettings.fogColor = skyColor;
+            RenderSettings.fogDensity = 0.012f;
+
+            if (kiwi != null)
+            {
+                var look = KiwiLook.Apply(kiwi);
+                if (look != null) look.flying = 1f;
+            }
+            if (kiwiWings != null) kiwiWings.SetVisible(false);
+
+            var slope = new GameObject("SlopeBackground").AddComponent<MenuSlopeBackground>();
+            slope.slopeAngle = slopeAngle;
+            slope.speed = fallSpeed;
+            slope.treePrefabs = treePrefabs;
+
+            var fx = cam != null ? cam.GetComponent<StylePostFX>() : null;
+            if (fx != null) { fx.focusTarget = kiwi; fx.focusRange = 3.5f; fx.maxBlur = 11f; }
         }
 
-        static Vector3 RandomDebrisPos(float y)
+        void LateUpdate()
         {
-            Vector2 c = Random.insideUnitCircle.normalized * Random.Range(2.5f, 9f);
-            return new Vector3(c.x, y, c.y + 2f);
+            if (cam == null) return;
+            // Kiwi ekranın (kiwiScreenX, kiwiScreenY) noktasında kalsın, en-boy oranı değişse de
+            float halfH = cameraDistance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float halfW = halfH * cam.aspect;
+            float ox = (kiwiScreenX - 0.5f) * 2f * halfW;
+            float oy = (kiwiScreenY - 0.5f) * 2f * halfH;
+            cam.transform.position = new Vector3(-ox, -oy, -cameraDistance);
+            cam.transform.rotation = Quaternion.identity;
         }
 
         void Update()
@@ -52,17 +88,10 @@ namespace Antjam.UI
             t += Time.deltaTime;
             if (kiwi != null)
             {
-                kiwi.rotation = Quaternion.Euler(Mathf.Sin(t * 0.7f) * 25f + 20f, t * 35f, Mathf.Sin(t * 1.1f) * 30f);
-                kiwi.position = new Vector3(Mathf.Sin(t * 0.5f) * 0.3f, Mathf.Sin(t * 0.8f) * 0.2f, 0f);
-            }
-            if (kiwiWings != null) kiwiWings.UpdatePose(0f, 0.9f, Time.deltaTime);
-
-            for (int i = 0; i < debris.Length; i++)
-            {
-                var d = debris[i];
-                d.position += Vector3.up * (14f + i % 4 * 2f) * Time.deltaTime;
-                d.Rotate(new Vector3(40, 70, 20) * Time.deltaTime);
-                if (d.position.y > 15f) d.position = RandomDebrisPos(-15f);
+                // Profilden: gaga sola-aşağı, yamaç eğimine paralel süzülüş + hafif salınım
+                kiwi.rotation = Quaternion.Euler(0f, -90f, 0f)
+                              * Quaternion.Euler(slopeAngle + Mathf.Sin(t * 1.3f) * 3f, 0f, Mathf.Sin(t * 0.9f) * 6f);
+                kiwi.position = new Vector3(Mathf.Sin(t * 0.7f) * 0.04f, Mathf.Sin(t * 1.1f) * 0.06f, 0f);
             }
 
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) Play();
@@ -74,15 +103,15 @@ namespace Antjam.UI
         {
             UIKit.Begin();
             var title = new GUIStyle(UIKit.Huge) { fontSize = 150, alignment = TextAnchor.MiddleLeft };
-            UIKit.Shadowed(new Rect(120, 180, 1000, 180), gameTitle, title);
+            UIKit.Shadowed(new Rect(110, 70, 1000, 180), gameTitle, title);
             var sub = new GUIStyle(UIKit.Label) { fontSize = 32, fontStyle = FontStyle.Italic };
-            UIKit.Shadowed(new Rect(128, 350, 900, 60), gameSubtitle, sub);
+            UIKit.Shadowed(new Rect(118, 235, 900, 60), gameSubtitle, sub);
 
-            if (GUI.Button(new Rect(128, 480, 380, 80), "OYNA", UIKit.Button)) Play();
-            if (GUI.Button(new Rect(128, 580, 380, 70), "ÇIKIŞ", UIKit.Button)) Application.Quit();
+            if (GUI.Button(new Rect(118, 800, 340, 76), "OYNA", UIKit.Button)) Play();
+            if (GUI.Button(new Rect(478, 800, 260, 76), "ÇIKIŞ", UIKit.Button)) Application.Quit();
 
-            GUI.Label(new Rect(128, 900, 1000, 120),
-                "Yerde: W/A/S/D · Space zıpla · E tezgâh\nHavada: S/W burun · A/D yatış · Space çırp · Shift dalış",
+            GUI.Label(new Rect(118, 900, 1200, 120),
+                "Yerde: W/A/S/D · Space zıpla · E tezgâh · Fare: bak\nHavada: S/W burun · A/D yatış · Space çırp · Shift kanat kapat",
                 UIKit.Small);
         }
     }

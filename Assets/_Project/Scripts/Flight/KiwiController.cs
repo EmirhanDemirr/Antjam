@@ -14,7 +14,7 @@ namespace Antjam.Flight
     [RequireComponent(typeof(Rigidbody))]
     public class KiwiController : MonoBehaviour
     {
-        public enum Mode { Ground, Water, Air, Scripted, Frozen }
+        public enum Mode { Ground, Water, Air, Scripted, Frozen, WallRun }
 
         [Header("Referanslar")]
         public WingRig wingRig;
@@ -55,6 +55,35 @@ namespace Antjam.Flight
         public float flapRechargePerSecond = 0.12f;
         public float flapCooldown = 0.35f;
 
+        [Header("Kanat kapama (Shift)")]
+        [Tooltip("Kapanma / açılma hızı (1/sn)")]
+        public float foldSpeed = 9f, unfoldSpeed = 7f;
+        [Tooltip("Tam kapalıyken kalan kanat alanı oranı")]
+        [Range(0f, 1f)] public float foldedAreaFactor = 0.15f;
+        [Tooltip("Tam kapalıyken kanat sürüklemesi oranı")]
+        [Range(0f, 1f)] public float foldedDragFactor = 0.35f;
+        [Tooltip("Kanatlar kapalıyken izin verilen azami hız")]
+        public float foldedMaxSpeed = 58f;
+        [Tooltip("Hızlıyken Shift bırakılınca hız vektörünün yukarı döndüğü açı (derece) — engelin üstünden fırlama")]
+        public float unfoldPopAngle = 14f;
+        public float unfoldPopMinSpeed = 12f;
+
+        [Header("Duvar koşusu (parkur)")]
+        public bool wallRunEnabled = true;
+        [Tooltip("Duvarı algılama mesafesi (gövde yüzeyinden, m)")]
+        public float wallDetectDistance = 0.55f;
+        [Tooltip("Duvara yapışmak için gereken en düşük yatay hız")]
+        public float wallRunMinSpeed = 2.5f;
+        [Tooltip("Zıpladıktan sonra bu süre içinde duvar yakalanabilir (kanat açıkken)")]
+        public float wallRunJumpWindow = 1.2f;
+        public float wallRunAccel = 7f;
+        public float wallRunMaxSpeed = 17f;
+        [Tooltip("Duvarda kalınabilecek en uzun süre; zamanla aşağı kayma artar")]
+        public float wallRunMaxTime = 2.6f;
+        public float wallRunSlide = 4f;
+        public float wallJumpOut = 6.5f, wallJumpUp = 6f;
+        [Range(0f, 1f)] public float wallJumpKeepSpeed = 0.9f;
+
         [Header("Hasar")]
         public float impactDamageThreshold = 9f;
         public float impactDamagePerMs = 9f;
@@ -70,6 +99,9 @@ namespace Antjam.Flight
         public Vector2 ExternalMove { get; set; }
         public bool ExternalTuck { get; set; }
         public void ExternalFlap() { flapQueued = true; jumpQueued = true; }
+
+        /// <summary>Kamera her kare yazar. Doluysa yerde/suda hareket kameraya göre olur (W = kameranın baktığı yön).</summary>
+        public float? CameraYaw { get; set; }
         public WingDesign Design { get; private set; }
         public WingStats Stats { get; private set; }
         public bool HasWings => Design != null && !WingsBroken;
@@ -83,6 +115,8 @@ namespace Antjam.Flight
         public float Turbulence { get; private set; }
         public bool Stalled { get; private set; }
         public float Tuck { get; private set; }
+        /// <summary>Kanatlar fiilen kapalı mı (HUD, ses, kamera için)</summary>
+        public bool Folded => Tuck > 0.6f && CurrentMode == Mode.Air;
         public float Roll => roll;
         public float Yaw => yaw;
         public float Pitch => pitch;
@@ -92,6 +126,8 @@ namespace Antjam.Flight
         public event Action<float> HardImpact;  // çarpma hızı
         public event Action Splashed;
         public event Action WingsBrokeEvent;
+        public event Action UnfoldPopped;
+        public event Action WallJumped;
 
         Rigidbody rb;
         float yaw, pitch, roll;
@@ -104,6 +140,14 @@ namespace Antjam.Flight
         Quaternion scriptedRotation = Quaternion.identity;
         Vector2 moveInput;
         float pitchInput, rollInput;
+        bool tuckHeld, unfoldPopQueued;
+        float lastJumpTime = -10f, wallCooldown, wallRunTime, wallRunSpeed, wallSide;
+        Vector3 wallNormal, wallRunDir;
+        Core.KiwiLook look;
+        float runPhaseSpeed;
+        BoxCollider wingCollider;
+        Transform visualRoot;
+        Vector3 visualBaseScale = Vector3.one;
         const int GroundMask = ~(1 << 2); // Ignore Raycast hariç
 
         void Awake()
@@ -117,8 +161,32 @@ namespace Antjam.Flight
             rb.angularDamping = 0f;
             yaw = transform.eulerAngles.y;
 
+            var physMat = new PhysicsMaterial("Kiwi") { dynamicFriction = 0.2f, staticFriction = 0.2f, bounciness = 0.15f, frictionCombine = PhysicsMaterialCombine.Minimum };
             var col = GetComponent<Collider>();
-            if (col != null) col.material = new PhysicsMaterial("Kiwi") { dynamicFriction = 0.2f, staticFriction = 0.2f, bounciness = 0.15f, frictionCombine = PhysicsMaterialCombine.Minimum };
+            if (col != null) col.material = physMat;
+
+            // Açık kanatların çarpışma kutusu: kapatınca küçülür, dar aralıktan geçilir
+            wingCollider = gameObject.AddComponent<BoxCollider>();
+            wingCollider.material = physMat;
+            wingCollider.enabled = false;
+
+            visualRoot = transform.Find("Visual");
+            if (visualRoot != null)
+            {
+                visualBaseScale = visualRoot.localScale;
+                look = Core.KiwiLook.Apply(visualRoot);
+            }
+        }
+
+        void UpdateWingCollider()
+        {
+            bool on = HasWings && CurrentMode == Mode.Air && Tuck < 0.85f;
+            wingCollider.enabled = on;
+            if (!on) return;
+            float span = Mathf.Lerp(Stats.span, 0.6f, Tuck);
+            float chord = Mathf.Clamp(Stats.area / Mathf.Max(0.1f, Stats.span), 0.2f, 0.9f);
+            wingCollider.size = new Vector3(span, 0.08f, chord);
+            wingCollider.center = new Vector3(0f, 0.16f, -Tuck * 0.15f);
         }
 
         // ---------------- Dışarıdan kullanılanlar ----------------
@@ -155,6 +223,8 @@ namespace Antjam.Flight
         {
             rb.position = pos;
             transform.position = pos;
+            rb.useGravity = true;
+            wallCooldown = 0.3f;
             if (!rb.isKinematic) rb.linearVelocity = Vector3.zero;
             yaw = newYaw; pitch = 0; roll = 0;
             transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -173,6 +243,7 @@ namespace Antjam.Flight
         public void SetScripted(bool scripted)
         {
             rb.isKinematic = false;
+            rb.useGravity = true;
             CurrentMode = scripted ? Mode.Scripted : Mode.Air;
             scriptedRotation = transform.rotation;
         }
@@ -202,16 +273,35 @@ namespace Antjam.Flight
                 }
                 pitchInput = -moveInput.y;     // S burun yukarı, W burun aşağı
                 rollInput = moveInput.x;
-                float tuckTarget = tuckKey ? 1f : 0f;
-                Tuck = Mathf.MoveTowards(Tuck, CurrentMode == Mode.Air ? tuckTarget : 0f, Time.deltaTime * 4f);
+                // Duvar koşusunda kanatlar toplanır (duvara sürtmesin)
+                bool wantFold = (tuckKey && CurrentMode == Mode.Air && HasWings) || CurrentMode == Mode.WallRun;
+                // Hızlı dalıştan kanat açınca yukarı fırla
+                if (tuckHeld && !tuckKey && Tuck > 0.5f && Airspeed > unfoldPopMinSpeed) unfoldPopQueued = true;
+                tuckHeld = tuckKey;
+                Tuck = Mathf.MoveTowards(Tuck, wantFold ? 1f : 0f, Time.deltaTime * (wantFold ? foldSpeed : unfoldSpeed));
             }
             else
             {
                 moveInput = Vector2.zero; pitchInput = 0; rollInput = 0;
-                Tuck = Mathf.MoveTowards(Tuck, 0f, Time.deltaTime * 4f);
+                tuckHeld = false;
+                Tuck = Mathf.MoveTowards(Tuck, 0f, Time.deltaTime * unfoldSpeed);
             }
 
             if (wingRig != null) wingRig.UpdatePose(Tuck, CurrentMode == Mode.Air ? Turbulence : 0f, Time.deltaTime);
+            // Kanat kapalıyken gövde de toplanır: daha küçük ve aerodinamik
+            float bodyTuck = CurrentMode == Mode.WallRun ? 0f : Tuck;
+            if (visualRoot != null)
+                visualRoot.localScale = Vector3.Scale(visualBaseScale, Vector3.Lerp(Vector3.one, new Vector3(0.82f, 0.82f, 1.12f), bodyTuck));
+
+            if (look != null)
+            {
+                bool flyingPose = CurrentMode == Mode.Air || CurrentMode == Mode.Scripted;
+                look.flying = Mathf.MoveTowards(look.flying, flyingPose ? 1f : 0f, Time.deltaTime * 4f);
+                float hs = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z).magnitude;
+                bool running = CurrentMode == Mode.Ground || CurrentMode == Mode.WallRun || CurrentMode == Mode.Water;
+                look.run = running ? Mathf.Clamp01(hs / 6f) : 0f;
+                look.runCadence = Mathf.Lerp(8f, 22f, Mathf.Clamp01(hs / wallRunMaxSpeed));
+            }
         }
 
         static float Axis(KeyCode pos, KeyCode neg, KeyCode pos2, KeyCode neg2)
@@ -246,8 +336,14 @@ namespace Antjam.Flight
             UpdateGrounded(pos);
             bool inWater = CheckWater(pos);
 
-            if (inWater && !(grounded && Lake.DepthAt(pos) < 0.25f)) CurrentMode = Mode.Water;
-            else if (grounded && airLockout <= 0f && (CurrentMode != Mode.Air || rb.linearVelocity.magnitude < landingMaxSpeed)) CurrentMode = Mode.Ground;
+            wallCooldown -= dt;
+            if (inWater && !(grounded && Lake.DepthAt(pos) < 0.25f)) { if (CurrentMode == Mode.WallRun) ExitWallRun(); CurrentMode = Mode.Water; }
+            else if (CurrentMode == Mode.WallRun && !(grounded && airLockout <= 0f)) { /* duvarda kal */ }
+            else if (grounded && airLockout <= 0f && (CurrentMode != Mode.Air || rb.linearVelocity.magnitude < landingMaxSpeed))
+            {
+                if (CurrentMode == Mode.WallRun) ExitWallRun();
+                CurrentMode = Mode.Ground;
+            }
             else if (!grounded) CurrentMode = Mode.Air;
 
             switch (CurrentMode)
@@ -255,10 +351,14 @@ namespace Antjam.Flight
                 case Mode.Ground: GroundStep(dt); break;
                 case Mode.Water: WaterStep(dt); break;
                 case Mode.Air: AirStep(dt); break;
+                case Mode.WallRun: WallRunStep(dt); break;
             }
 
-            if (rb.linearVelocity.magnitude > maxSpeed) rb.linearVelocity = rb.linearVelocity.normalized * maxSpeed;
+            float speedCap = Mathf.Lerp(maxSpeed, foldedMaxSpeed, Tuck);
+            if (rb.linearVelocity.magnitude > speedCap) rb.linearVelocity = rb.linearVelocity.normalized * speedCap;
             rb.MoveRotation(Quaternion.Euler(-pitch, yaw, -roll));
+            UpdateWingCollider();
+            unfoldPopQueued = false;
             flapQueued = false;
             jumpQueued = false;
         }
@@ -278,16 +378,34 @@ namespace Antjam.Flight
             return inWater;
         }
 
+        /// <summary>Yerde/suda istenen hareket yönü ve hızı (0..1). Kiwiyi o yöne döndürür.</summary>
+        Vector3 SteerOnSurface(float dt)
+        {
+            if (CameraYaw.HasValue)
+            {
+                Vector3 local = new Vector3(moveInput.x, 0f, moveInput.y);
+                float amount = Mathf.Clamp01(local.magnitude);
+                if (amount < 0.01f) return Vector3.zero;
+                Vector3 dir = Quaternion.Euler(0, CameraYaw.Value, 0) * local.normalized;
+                float targetYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, turnSpeed * 2.5f * dt);
+                return dir * amount;
+            }
+            // Kamera yoksa (otopilot/test): tank kontrol
+            yaw += moveInput.x * turnSpeed * dt;
+            return Quaternion.Euler(0, yaw, 0) * Vector3.forward * moveInput.y;
+        }
+
         void GroundStep(float dt)
         {
-            yaw += moveInput.x * turnSpeed * dt;
             pitch = Mathf.MoveTowards(pitch, 0, 180f * dt);
             roll = Mathf.MoveTowards(roll, 0, 180f * dt);
             if (Design != null) Flaps = maxFlaps;
 
+            Vector3 move = SteerOnSurface(dt);
             Vector3 fwd = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             Vector3 v = rb.linearVelocity;
-            Vector3 desired = Vector3.ProjectOnPlane(fwd * (moveInput.y * walkSpeed), groundNormal);
+            Vector3 desired = Vector3.ProjectOnPlane(move * walkSpeed, groundNormal);
             Vector3 horiz = new Vector3(v.x, 0, v.z);
             horiz = Vector3.MoveTowards(horiz, new Vector3(desired.x, 0, desired.z), 25f * dt);
             rb.linearVelocity = new Vector3(horiz.x, v.y, horiz.z);
@@ -295,6 +413,7 @@ namespace Antjam.Flight
             if (jumpQueued)
             {
                 airLockout = 0.3f;
+                lastJumpTime = Time.time;
                 CurrentMode = Mode.Air;
                 rb.linearVelocity = new Vector3(rb.linearVelocity.x, jumpSpeed, rb.linearVelocity.z);
                 if (HasWings)
@@ -308,22 +427,112 @@ namespace Antjam.Flight
 
         void WaterStep(float dt)
         {
-            yaw += moveInput.x * turnSpeed * dt;
             pitch = Mathf.MoveTowards(pitch, 0, 120f * dt);
             roll = Mathf.Sin(Time.time * 2f) * 6f;
 
+            Vector3 move = SteerOnSurface(dt);
             Vector3 v = rb.linearVelocity;
             float targetY = Lake.SurfaceY - 0.08f;
             float vy = Mathf.Lerp(v.y, (targetY - rb.position.y) * 4f, 6f * dt);
-            Vector3 fwd = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
-            Vector3 horiz = Vector3.MoveTowards(new Vector3(v.x, 0, v.z), fwd * (moveInput.y * swimSpeed), 6f * dt);
+            Vector3 horiz = Vector3.MoveTowards(new Vector3(v.x, 0, v.z), move * swimSpeed, 6f * dt);
             rb.linearVelocity = new Vector3(horiz.x, vy, horiz.z);
             // yerçekimini dengele
             rb.AddForce(-Physics.gravity * rb.mass);
         }
 
+        // ---------------- Duvar koşusu ----------------
+        /// <summary>Gövdenin yanında / önünde dik bir yüzey var mı?</summary>
+        bool ProbeWall(Vector3 dir, out RaycastHit hit)
+        {
+            if (Physics.SphereCast(rb.position, 0.25f, dir, out hit, 0.36f - 0.25f + wallDetectDistance, GroundMask, QueryTriggerInteraction.Ignore))
+                return Mathf.Abs(hit.normal.y) < 0.5f;
+            return false;
+        }
+
+        bool TryStartWallRun()
+        {
+            if (!wallRunEnabled || wallCooldown > 0f) return false;
+            Vector3 v = rb.linearVelocity;
+            Vector3 hv = new Vector3(v.x, 0f, v.z);
+            if (hv.magnitude < wallRunMinSpeed) return false;
+            // Kanat açıkken süzülürken duvara yapışmasın: zıplamadan hemen sonra, kanat kapalıyken ya da kanatsızken
+            bool allowed = !HasWings || Tuck > 0.5f || Time.time - lastJumpTime < wallRunJumpWindow;
+            if (!allowed) return false;
+
+            Vector3 f = hv.normalized;
+            Vector3 r = Vector3.Cross(Vector3.up, f);
+            RaycastHit hit;
+            float side;
+            if (ProbeWall(r, out hit)) side = 1f;
+            else if (ProbeWall(-r, out hit)) side = -1f;
+            else if (ProbeWall(f, out hit)) side = Vector3.Dot(hit.normal, r) < 0f ? 1f : -1f; // önden: duvar hangi taraftaysa
+            else return false;
+
+            Vector3 nrm = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+            Vector3 along = Vector3.ProjectOnPlane(hv, nrm);
+            if (along.magnitude < wallRunMinSpeed * 0.5f) return false; // dümdüz duvara koşuyor
+
+            wallNormal = nrm;
+            wallRunDir = along.normalized;
+            wallRunSpeed = Mathf.Max(along.magnitude, walkSpeed + 2f);
+            wallSide = side;
+            wallRunTime = 0f;
+            rb.useGravity = false;
+            CurrentMode = Mode.WallRun;
+            return true;
+        }
+
+        void WallRunStep(float dt)
+        {
+            wallRunTime += dt;
+            Airspeed = rb.linearVelocity.magnitude;
+            if (!ProbeWall(-wallNormal, out RaycastHit hit)) { ExitWallRun(); return; }
+
+            // Duvarın kıvrımını takip et
+            Vector3 nrm = new Vector3(hit.normal.x, 0f, hit.normal.z).normalized;
+            wallNormal = Vector3.Slerp(wallNormal, nrm, 0.5f).normalized;
+            wallRunDir = Vector3.ProjectOnPlane(wallRunDir, wallNormal).normalized;
+
+            wallRunSpeed = Mathf.MoveTowards(wallRunSpeed, wallRunMaxSpeed, wallRunAccel * dt);
+            float t01 = wallRunTime / wallRunMaxTime;
+            float vy = Mathf.MoveTowards(rb.linearVelocity.y, -wallRunSlide * t01 * t01, 18f * dt);
+            rb.linearVelocity = wallRunDir * wallRunSpeed + Vector3.up * vy - wallNormal * 1.5f;
+
+            yaw = Mathf.Atan2(wallRunDir.x, wallRunDir.z) * Mathf.Rad2Deg;
+            pitch = Mathf.MoveTowards(pitch, 0f, 120f * dt);
+            float awayRoll = -Vector3.Dot(Vector3.Cross(Vector3.up, wallRunDir), wallNormal) * 22f; // duvardan dışarı yat
+            roll = Mathf.MoveTowards(roll, -awayRoll, 160f * dt);
+            if (Design != null) Flaps = Mathf.Min(maxFlaps, Flaps + flapRechargePerSecond * 2f * dt);
+
+            if (jumpQueued) { WallJump(); return; }
+            if (wallRunTime > wallRunMaxTime) ExitWallRun();
+        }
+
+        void WallJump()
+        {
+            Vector3 v = wallRunDir * wallRunSpeed * wallJumpKeepSpeed + wallNormal * wallJumpOut + Vector3.up * wallJumpUp;
+            ExitWallRun();
+            rb.linearVelocity = v;
+            airLockout = 0.25f;
+            lastJumpTime = -10f; // aynı sıçramayla hemen yeniden yapışmasın
+            if (wingRig != null && HasWings) wingRig.TriggerFlap();
+            WallJumped?.Invoke();
+        }
+
+        void ExitWallRun()
+        {
+            rb.useGravity = true;
+            wallCooldown = 0.45f;
+            if (CurrentMode == Mode.WallRun) CurrentMode = Mode.Air;
+        }
+
+        public bool IsWallRunning => CurrentMode == Mode.WallRun;
+        public float WallRunSpeed => wallRunSpeed;
+
         void AirStep(float dt)
         {
+            if (TryStartWallRun()) { WallRunStep(dt); return; }
+
             Vector3 v = rb.linearVelocity;
             Vector3 relV = v - Wind;
             RelativeAir = relV;
@@ -333,7 +542,8 @@ namespace Antjam.Flight
             // --- Yönelim (arcade) ---
             if (wings)
             {
-                float agi = Mathf.Lerp(0.6f, 1.4f, Stats.agility);
+                // Kapalı kanatla daha çevik: engel arasından sıyrılmak için
+                float agi = Mathf.Lerp(0.6f, 1.4f, Stats.agility) * (1f + 0.4f * Tuck);
                 pitch += pitchInput * pitchRate * agi * dt;
                 if (Mathf.Approximately(pitchInput, 0f) && Airspeed > 1f)
                 {
@@ -368,10 +578,10 @@ namespace Antjam.Flight
                 {
                     float aoa = Mathf.Atan2(-Vector3.Dot(relV, up), Vector3.Dot(relV, fwd));
                     AngleOfAttack = aoa * Mathf.Rad2Deg;
-                    float S = Stats.area * (1f - 0.75f * Tuck);
+                    float S = Stats.area * Mathf.Lerp(1f, foldedAreaFactor, Tuck);
                     float cl = Stats.LiftCoefficient(aoa, stallAngle * Mathf.Deg2Rad, out bool stalled);
                     Stalled = stalled && Airspeed > 2f;
-                    float cd = Stats.DragCoefficient(cl, aoa) * (1f - 0.5f * Tuck);
+                    float cd = Stats.DragCoefficient(cl, aoa) * Mathf.Lerp(1f, foldedDragFactor, Tuck);
 
                     Vector3 liftDir = Vector3.Cross(dir, right).normalized;
                     force += liftDir * (q * S * cl * liftMultiplier);
@@ -387,7 +597,17 @@ namespace Antjam.Flight
             // --- Kanat çırpma ---
             if (wings)
             {
-                if (flapQueued && Flaps >= 1f && flapCooldownTimer <= 0f)
+                // Kanat açılınca fırlama: hız korunur, yönü yukarı kırılır (enerji korunumlu "zoom")
+                if (unfoldPopQueued)
+                {
+                    float k = Mathf.Clamp01((Airspeed - unfoldPopMinSpeed) / 20f + 0.4f);
+                    rb.linearVelocity = Quaternion.AngleAxis(-unfoldPopAngle * k, right) * rb.linearVelocity;
+                    pitch = Mathf.Min(pitch + unfoldPopAngle * k, maxPitchUp);
+                    if (wingRig != null) wingRig.TriggerFlap();
+                    UnfoldPopped?.Invoke();
+                }
+
+                if (flapQueued && Flaps >= 1f && flapCooldownTimer <= 0f && Tuck < 0.5f)
                 {
                     rb.AddForce((up * 0.85f + fwd * 0.35f).normalized * Stats.flapImpulse, ForceMode.Impulse);
                     Flaps -= 1f;

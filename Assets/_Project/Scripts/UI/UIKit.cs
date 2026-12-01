@@ -10,11 +10,12 @@ namespace Antjam.UI
     {
         public const float RefW = 1920f, RefH = 1080f;
 
-        public static readonly Color Accent = new Color(0.45f, 0.95f, 0.45f);
-        public static readonly Color Panel = new Color(0.05f, 0.07f, 0.06f, 0.82f);
-        public static readonly Color Text = new Color(0.93f, 0.95f, 0.88f);
-        public static readonly Color Muted = new Color(0.6f, 0.66f, 0.6f);
-        public static readonly Color Warning = new Color(1f, 0.45f, 0.35f);
+        // Sanat yönü: arayüz tamamen siyah-beyaz. Kırmızı sadece kiwiye ait.
+        public static readonly Color Accent = new Color(0.96f, 0.96f, 0.96f);
+        public static readonly Color Panel = new Color(0.03f, 0.03f, 0.03f, 0.8f);
+        public static readonly Color Text = new Color(0.95f, 0.95f, 0.95f);
+        public static readonly Color Muted = new Color(0.6f, 0.6f, 0.6f);
+        public static readonly Color Warning = new Color(0.45f, 0.45f, 0.45f);
 
         static Texture2D white;
         public static Texture2D White

@@ -93,9 +93,10 @@ namespace Antjam.Wings
 
     public static class WingMaterials
     {
-        public static readonly Color Wood = new Color(0.55f, 0.37f, 0.2f);
-        public static readonly Color Metal = new Color(0.62f, 0.64f, 0.68f);
-        public static readonly Color Fabric = new Color(0.88f, 0.82f, 0.66f);
+        // Siyah-beyaz sanat yönü: materyaller tonla ayrılır (odun koyu, metal orta-parlak, kumaş açık)
+        public static readonly Color Wood = new Color(0.32f, 0.32f, 0.32f);
+        public static readonly Color Metal = new Color(0.62f, 0.62f, 0.62f);
+        public static readonly Color Fabric = new Color(0.9f, 0.9f, 0.9f);
 
         // kg/m² — kanat yüzeyinin birim alan kütlesi
         public const float WoodDensity = 1.8f, MetalDensity = 5.0f, FabricDensity = 0.45f;

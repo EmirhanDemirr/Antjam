@@ -77,7 +77,8 @@ namespace Antjam.Core
             if (labelTarget != null && cam != null && UIKit.WorldToGUI(cam, labelTarget.position + Vector3.up * 0.9f, out Vector2 g))
             {
                 var r = new Rect(g.x - 110, g.y - 40, 220, 44);
-                UIKit.Rect(r, new Color(0.9f, 0.15f, 0.15f, 0.9f));
+                UIKit.Rect(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), Color.white);
+                UIKit.Rect(r, Color.black);
                 var st = new GUIStyle(UIKit.Center) { fontSize = 26, fontStyle = FontStyle.Bold };
                 GUI.Label(r, labelText, st);
             }
@@ -111,6 +112,17 @@ namespace Antjam.Core
             Vector3 w = kiwi.Wind;
             string windTxt = w.y > 1.5f ? "Yükselen akım ↑" : w.y < -1.5f ? "Çöken akım ↓" : "Yatay rüzgâr";
             GUI.Label(new Rect(50, 145, 380, 34), $"Rüzgâr  {w.magnitude:0.0} m/s  ·  {windTxt}", UIKit.Small);
+
+            if (kiwi.IsWallRunning)
+            {
+                var st = new GUIStyle(UIKit.Center) { fontSize = 30, fontStyle = FontStyle.Bold };
+                UIKit.Shadowed(new Rect(0, 760, UIKit.RefW, 44), $"DUVAR KOŞUSU  {kiwi.WallRunSpeed:0} m/s  —  Space: sıçra", st);
+            }
+            else if (kiwi.Folded)
+            {
+                var st = new GUIStyle(UIKit.Center) { fontSize = 30, fontStyle = FontStyle.Bold };
+                UIKit.Shadowed(new Rect(0, 760, UIKit.RefW, 44), "KANATLAR KAPALI — bırak: yukarı fırla", st);
+            }
 
             if (air && kiwi.Stalled)
             {
@@ -155,8 +167,10 @@ namespace Antjam.Core
             var r = new Rect(UIKit.RefW - 520, UIKit.RefH - 400, 490, 370);
             UIKit.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 15, r.width - 40, r.height - 30),
-                "<b>Yerde</b>\nW/S ileri-geri · A/D dön · Space zıpla · E tezgâh\n\n" +
-                "<b>Havada</b>\nS burun yukarı · W burun aşağı\nA/D yatış (dönüş) · Space kanat çırp\nShift kanatları kapat (dalış)\n\n" +
+                "<b>Fare</b> etrafa bak (havada bırakınca arkaya döner)\n\n" +
+                "<b>Yerde</b>\nW/A/S/D kameraya göre yürü · Space zıpla · E tezgâh\n\n" +
+                "<b>Duvar koşusu</b>\nDuvarın yanına zıpla (ya da kanat kapalı yaklaş): duvarda koş, hızlan\nSpace: duvardan sıçra\n\n" +
+                "<b>Havada</b>\nS burun yukarı · W burun aşağı\nA/D yatış (dönüş) · Space kanat çırp\nShift basılı: kanatları kapat (küçül, hızlan, dar yerden geç)\nShift bırak: hızlıysan yukarı fırla\n\n" +
                 "R son tezgâh · Esc menü · F1 kapat",
                 new GUIStyle(UIKit.Small) { richText = true, normal = { textColor = UIKit.Text } });
         }

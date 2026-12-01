@@ -19,7 +19,7 @@ namespace Antjam.Wind
         public float riseSpeed = 12f;
         public float trailTime = 0.6f;
         public float width = 0.35f;
-        public Color color = new Color(0.25f, 0.95f, 0.3f, 0.9f);
+        public Color lineColor = new Color(0.92f, 0.92f, 0.92f, 0.75f);
         public Material material;
 
         struct Line { public Transform t; public float angle, radius, y, speedMul; public TrailRenderer trail; }
@@ -37,8 +37,8 @@ namespace Antjam.Wind
                 tr.widthMultiplier = width * Random.Range(0.6f, 1.2f);
                 tr.widthCurve = new AnimationCurve(new Keyframe(0, 0.2f), new Keyframe(0.3f, 1f), new Keyframe(1, 0f));
                 var g = new Gradient();
-                g.SetKeys(new[] { new GradientColorKey(color, 0), new GradientColorKey(color * 0.7f, 1) },
-                          new[] { new GradientAlphaKey(color.a, 0), new GradientAlphaKey(0, 1) });
+                g.SetKeys(new[] { new GradientColorKey(lineColor, 0), new GradientColorKey(lineColor * 0.7f, 1) },
+                          new[] { new GradientAlphaKey(lineColor.a, 0), new GradientAlphaKey(0, 1) });
                 tr.colorGradient = g;
                 tr.numCapVertices = 4;
                 tr.minVertexDistance = 0.15f;
@@ -60,6 +60,7 @@ namespace Antjam.Wind
 
         void Update()
         {
+            if (lines == null) return; // play modda kod yeniden derlenince dizi boşalır
             float dt = Time.deltaTime;
             for (int i = 0; i < lines.Length; i++)
             {

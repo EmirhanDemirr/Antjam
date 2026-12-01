@@ -13,9 +13,10 @@ namespace Antjam.Wind
         public float radius = 28f;
         public int maxParticles = 450;
         public float lifetime = 2.2f;
-        public Color updraftColor = new Color(0.55f, 1f, 0.6f, 0.55f);
-        public Color downdraftColor = new Color(1f, 0.45f, 0.35f, 0.45f);
-        public Color neutralColor = new Color(0.9f, 0.95f, 0.85f, 0.3f);
+        // Kırmızı sadece kiwiye ait (sanat yönü): akımlar tonla ayrılır
+        public Color upColor = new Color(1f, 1f, 1f, 0.7f);
+        public Color downColor = new Color(0.08f, 0.08f, 0.08f, 0.6f);
+        public Color calmColor = new Color(0.7f, 0.7f, 0.7f, 0.25f);
 
         ParticleSystem ps;
         ParticleSystem.Particle[] buffer;
@@ -59,6 +60,8 @@ namespace Antjam.Wind
             if (follow != null) transform.position = follow.position;
             var field = WindField.Instance;
             if (field == null) return;
+            if (ps == null) ps = GetComponent<ParticleSystem>();
+            if (buffer == null || buffer.Length < ps.main.maxParticles) buffer = new ParticleSystem.Particle[ps.main.maxParticles];
 
             int n = ps.GetParticles(buffer);
             for (int i = 0; i < n; i++)
@@ -66,7 +69,7 @@ namespace Antjam.Wind
                 Vector3 w = field.Sample(buffer[i].position);
                 buffer[i].velocity = w;
                 float up = Mathf.Clamp(w.y / 5f, -1f, 1f);
-                Color c = up >= 0 ? Color.Lerp(neutralColor, updraftColor, up) : Color.Lerp(neutralColor, downdraftColor, -up);
+                Color c = up >= 0 ? Color.Lerp(calmColor, upColor, up) : Color.Lerp(calmColor, downColor, -up);
                 buffer[i].startColor = c;
             }
             ps.SetParticles(buffer, n);

@@ -33,6 +33,12 @@ namespace Antjam.Level
         public Material wallMaterial;
         public Material floorMaterial;
 
+        [Header("Detaylar (kaya, saz, ağaç, hurda)")]
+        public bool decorate = true;
+        [Range(0f, 2f)] public float decorDensity = 1f;
+        [Tooltip("Boş bırakılırsa çalışma anında basit materyaller üretilir")]
+        public Material decorRock, decorWood, decorFoliage, decorMetal, decorReed;
+
         GameObject generated;
 
         void OnEnable() { Generate(); }
@@ -48,6 +54,28 @@ namespace Antjam.Level
             CreatePart("Wall", BuildWall(), wallMaterial);
             CreatePart("Floor", BuildFloor(), floorMaterial);
             CreatePart("Rim", BuildRim(), floorMaterial);
+
+            if (decorate)
+            {
+                var mats = new PitDecorator.Materials
+                {
+                    rock = decorRock != null ? decorRock : (wallMaterial != null ? wallMaterial : RuntimeMat("Rock", 0.38f, 0.05f)),
+                    wood = decorWood != null ? decorWood : RuntimeMat("DeadWood", 0.22f, 0.1f),
+                    foliage = decorFoliage != null ? decorFoliage : RuntimeMat("Foliage", 0.3f, 0.02f),
+                    metal = decorMetal != null ? decorMetal : RuntimeMat("Scrap", 0.5f, 0.45f, 0.7f),
+                    reed = decorReed != null ? decorReed : RuntimeMat("Reed", 0.55f, 0.05f),
+                };
+                PitDecorator.Build(this, generated.transform, mats, decorDensity);
+            }
+        }
+
+        static Material RuntimeMat(string name, float gray, float gloss, float metallic = 0f)
+        {
+            var m = new Material(Shader.Find("Standard")) { name = name, hideFlags = HideFlags.DontSave, enableInstancing = true };
+            m.color = new Color(gray, gray, gray);
+            m.SetFloat("_Glossiness", gloss);
+            m.SetFloat("_Metallic", metallic);
+            return m;
         }
 
         void Clear()

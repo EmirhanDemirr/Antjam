@@ -86,6 +86,14 @@ namespace Antjam.Core
         // ------------------------------------------------------------ Döngü
         void Update()
         {
+            // Oynarken imleç kilitli (fare kamerayı çevirir); tezgâh, pause ve sinematiklerde serbest
+            bool wantLock = CurrentState == State.Play;
+            if (wantLock != (Cursor.lockState == CursorLockMode.Locked))
+            {
+                Cursor.lockState = wantLock ? CursorLockMode.Locked : CursorLockMode.None;
+                Cursor.visible = !wantLock;
+            }
+
             switch (CurrentState)
             {
                 case State.Intro:
@@ -131,7 +139,7 @@ namespace Antjam.Core
             if (!shownFlightHelp && kiwi.HasWings && kiwi.CurrentMode == KiwiController.Mode.Air)
             {
                 shownFlightHelp = true;
-                hud.ShowMessage("S burun yukarı · W burun aşağı · A/D yatış · Space çırp · Shift dalış\nYeşil akımlarda daire çizerek yüksel!", 9f);
+                hud.ShowMessage("S burun yukarı · W burun aşağı · A/D yatış · Space çırp\nShift: kanatları kapat, hızlan · bırak: fırla — beyaz akımlarda daire çizerek yüksel!", 9f);
             }
 
             if (kiwi.transform.position.y > exitHeight) StartCoroutine(Ending());
@@ -177,7 +185,13 @@ namespace Antjam.Core
         // ------------------------------------------------------------ Pause
         public void Pause() { CurrentState = State.Paused; Time.timeScale = 0f; hud.ShowPause = true; }
         public void Resume() { CurrentState = State.Play; Time.timeScale = 1f; hud.ShowPause = false; }
-        public void BackToMenu() { Time.timeScale = 1f; SceneManager.LoadScene(menuScene); }
+        public void BackToMenu()
+        {
+            Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SceneManager.LoadScene(menuScene);
+        }
 
         // ------------------------------------------------------------ Final
         IEnumerator Ending()
@@ -243,10 +257,10 @@ namespace Antjam.Core
 
         void SetupPlayer1(GameObject p1)
         {
+            // Bilerek bizim kiwimizle birebir aynı: tek fark üstündeki PLAYER 1 etiketi
             foreach (var c in p1.GetComponentsInChildren<Collider>()) c.enabled = false;
-            foreach (var r in p1.GetComponentsInChildren<Renderer>())
-                if (r.name == "Body" || r.name == "Head")
-                    r.material.color = new Color(0.32f, 0.38f, 0.5f);
+            var look = KiwiLook.Apply(p1.transform);
+            if (look != null) look.flying = 1f;
 
             var rig = p1.AddComponent<WingRig>();
             rig.rightPivot = FindDeep(p1.transform, "WingPivot_R");

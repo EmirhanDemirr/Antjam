@@ -141,12 +141,13 @@ namespace Antjam.Wings
             UIKit.Shadowed(new Rect(x, y, w, 50), "Uçuş statları", UIKit.Title);
             y += 70;
 
-            StatRow(ref y, x, w, "Lift", stats.lift, new Color(0.5f, 0.95f, 0.5f));
-            StatRow(ref y, x, w, "Speed", stats.speed, new Color(0.45f, 0.8f, 1f));
-            StatRow(ref y, x, w, "Durability", stats.durability, new Color(0.95f, 0.75f, 0.35f));
-            StatRow(ref y, x, w, "Agility", stats.agility, new Color(0.85f, 0.55f, 1f));
-            StatRow(ref y, x, w, "Weight", stats.weight, new Color(0.9f, 0.45f, 0.4f));
-            StatRow(ref y, x, w, "Glide Efficiency", stats.glide, new Color(0.4f, 0.95f, 0.85f));
+            Color bar = new Color(0.92f, 0.92f, 0.92f);
+            StatRow(ref y, x, w, "Lift", stats.lift, bar);
+            StatRow(ref y, x, w, "Speed", stats.speed, bar);
+            StatRow(ref y, x, w, "Durability", stats.durability, bar);
+            StatRow(ref y, x, w, "Agility", stats.agility, bar);
+            StatRow(ref y, x, w, "Weight", stats.weight, new Color(0.55f, 0.55f, 0.55f));
+            StatRow(ref y, x, w, "Glide Efficiency", stats.glide, bar);
 
             y += 20;
             Num(ref y, x, w, "Kanat alanı (2 kanat)", stats.area.ToString("0.00") + " m²");
@@ -249,7 +250,7 @@ namespace Antjam.Wings
                 float s = fixedPt ? 12f : 22f;
                 UIKit.Rect(new Rect(c.x - s * 0.5f - 2, c.y - s * 0.5f - 2, s + 4, s + 4), Color.black);
                 UIKit.Rect(new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s),
-                    fixedPt ? UIKit.Muted : (dragIndex == i - 1 ? Color.white : new Color(1f, 0.85f, 0.3f)));
+                    fixedPt ? UIKit.Muted : (dragIndex == i - 1 ? new Color(0.78f, 0.07f, 0.06f) : Color.white));
             }
         }
 
@@ -263,10 +264,10 @@ namespace Antjam.Wings
 
             var poly = design.GetPolygon();
             Color fill = design.BlendedColor();
-            Color bg = new Color(0.07f, 0.11f, 0.12f);
-            Color grid = new Color(0.12f, 0.2f, 0.2f);
-            Color gridMajor = new Color(0.18f, 0.3f, 0.28f);
-            Color body = new Color(0.42f, 0.28f, 0.17f);
+            Color bg = new Color(0.08f, 0.08f, 0.08f);
+            Color grid = new Color(0.15f, 0.15f, 0.15f);
+            Color gridMajor = new Color(0.26f, 0.26f, 0.26f);
+            Color body = new Color(0.78f, 0.07f, 0.06f); // kiwi: oyundaki tek renk
 
             float dx = (XMax - XMin) / TexW, dy = (YMax - YMin) / TexH;
             for (int py = 0; py < TexH; py++)

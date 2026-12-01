@@ -94,14 +94,19 @@ namespace Antjam.Wings
             float t = Time.time;
             float flutterR = (Mathf.PerlinNoise(t * 11f, 0.3f) - 0.5f) * 2f * turbulence * 10f;
             float flutterL = (Mathf.PerlinNoise(t * 11f, 7.1f) - 0.5f) * 2f * turbulence * 10f;
-            float fold = tuck01 * 70f;
+            // Kapama: kanat geriye süpürülür, gövdeye yatar ve katlanarak kısalır
+            float fold = tuck01 * 82f;
+            float flapMul = 1f - tuck01;
 
-            float rz = dihedral + flap + flutterR - tuck01 * 10f;
-            float lz = dihedral + flap + flutterL - tuck01 * 10f;
+            float rz = (dihedral + flap + flutterR) * flapMul - tuck01 * 18f;
+            float lz = (dihedral + flap + flutterL) * flapMul - tuck01 * 18f;
             if (broken) lz = -55f + flutterL * 2f;
 
             rightPivot.localRotation = Quaternion.Euler(0f, fold, rz);
             leftPivot.localRotation = Quaternion.Euler(0f, -fold, -lz);
+            float span = Mathf.Lerp(1f, 0.45f, tuck01);
+            rightPivot.localScale = new Vector3(span, 1f, 1f);
+            leftPivot.localScale = new Vector3(span, 1f, 1f);
         }
     }
 }

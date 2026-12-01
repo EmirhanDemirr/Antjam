@@ -57,7 +57,7 @@ namespace Antjam.EditorTools
 
             public Mats()
             {
-                kiwiBody = Std("KiwiBody", new Color(0.47f, 0.32f, 0.19f), 0f, 0.1f);
+                kiwiBody = Std("KiwiBody", new Color(0.78f, 0.07f, 0.06f), 0f, 0.1f); // sanat yönü: tek renkli öğe
                 beak = Std("KiwiBeak", new Color(0.88f, 0.78f, 0.58f), 0f, 0.3f);
                 eye = Std("KiwiEye", new Color(0.03f, 0.03f, 0.03f), 0f, 0.9f);
                 leg = Std("KiwiLeg", new Color(0.82f, 0.66f, 0.45f), 0f, 0.2f);
@@ -96,7 +96,7 @@ namespace Antjam.EditorTools
             static Material Water()
             {
                 var m = LoadOrCreate("Water", Shader.Find("Standard"));
-                m.color = new Color(0.07f, 0.15f, 0.14f, 0.82f);
+                m.color = new Color(0.11f, 0.11f, 0.11f, 0.85f); // saydamlar renk filtresinden geçmez, gri olmalı
                 m.SetFloat("_Mode", 3f); // Transparent
                 m.SetFloat("_Glossiness", 0.6f);
                 m.SetInt("_SrcBlend", (int)BlendMode.One);
@@ -305,7 +305,7 @@ namespace Antjam.EditorTools
             swirl.riseSpeed = 5f;
             swirl.trailTime = 3.5f;
             swirl.width = 0.9f;
-            swirl.color = new Color(0.3f, 0.95f, 0.35f, 0.45f);
+            swirl.lineColor = new Color(0.9f, 0.9f, 0.9f, 0.4f);
 
             // Çukur ve göl
             var pitGo = new GameObject("Pit");
