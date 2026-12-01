@@ -209,6 +209,28 @@ Tek tek denenenler: halka (18 → 26 m/s, halkanın ekseni boyunca), strike (dik
 hasarı yok, parça 12 sn sonra geri gelir), sonic burst (yakındaki 2 parça dağıldı, combo 3 oldu, 2,5 sn sonra
 yeniden kuruldu), combo süresi (5 sn), duraklatma ve yeniden doğma (combo ve zaman ölçeği sıfırlanıyor).
 
+## dev/emir ile birleştirme (1 Ara 2026)
+
+`dev/emir` (büyütülmüş çukur, süzülen kaya engelleri ve sersemleme, enerji kilidi, kanat ucu izleri, görünür yükselen hava
+halkası, hub düzeltmeleri) `dev/fatih`'e alındı; metin çakışması çıkmadı. Birlikte denenenler (otopilot, `Main` 220 m ve
+`Sandbox_Emir` 330 m):
+
+- Halkalar çukurun derinliğiyle ölçekleniyor: 220 m'de 9 halka (38-196 m), 330 m'de 14 halka (57-294 m).
+- Dalış, sonic burst ve pull-up iki sahnede de çalışıyor (pull-up başlangıcın 9-10 m üstü).
+- Emir'in enerji kilidi benim süzülme harcamamla birlikte çalışıyor: itkiyle ya da süzülmeyle enerji bitince 3 sn dolmuyor.
+- Sersemleme (`Stun`) sırasında fareyle nişan ve hareketler kenara çekiliyor, bitince geri geliyor; combo biter.
+- Kiwi'de `WingTipTrails` var: benim kanat ucu izlerim kapanıyor.
+- Eklenen uyarlamalar: sersemlemede çarpma sesi, suda Space atılmasında sıçrama sesi; skorun süre eşiği çukur derinliğiyle
+  ölçekleniyor; hayalet kaydı çukurun derinliğini saklıyor ve derinlik değişmişse rakip olarak kullanılmıyor.
+
+**Emir için, düzeltilmesi gereken bir hata:** `Assets/_Project/Scripts/Wind/UpdraftGuide.cs` içinde parçacık hızının
+eksenleri farklı modda veriliyor (`vel.x` ve `vel.z` sabit, `vel.y` iki sabit arası). Unity bunu kabul etmiyor ve oyun
+boyunca konsola sürekli "Particle Velocity curves must all be in the same mode" hatası basıyor (20 saniyede 40-100 kez).
+Düzeltme: `vel.x = new ParticleSystem.MinMaxCurve(0f, 0f);` ve `vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);`.
+Onun dosyası olduğu için dokunmadım.
+
+Süzülen kayalar kilitlenebilir hedef değil (yalnızca `DebrisField` parçaları kilitlenir); kayaların kendi kırılma kuralı var.
+
 ## Bilinenler
 
 - Kulakla ve elle oynanarak dengelenmedi: sayılar otopilot ölçümüne göre seçildi. Klavyeyle oynayıp ayarlamak gerek.

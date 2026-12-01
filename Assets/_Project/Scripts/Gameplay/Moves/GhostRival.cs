@@ -14,6 +14,8 @@ namespace Antjam.Moves
     {
         public float duration;
         public int score;
+        /// <summary>Depth of the pit the run was flown in: a run from a pit of another size is not a fair rival.</summary>
+        public float pitHeight;
         public Vector2[] wingPoints;
         public float wood, metal, fabric;
         public List<float> time = new List<float>();
@@ -80,6 +82,13 @@ namespace Antjam.Moves
             _game = FindAnyObjectByType<GameManager>();
             _recording = new GhostRun();
             Rival = Load();
+            var field = Antjam.Wind.WindField.Instance;
+            if (field != null)
+            {
+                _recording.pitHeight = field.pitHeight;
+                // recorded in a pit of another depth (the level was resized since): leave it out
+                if (Rival != null && Rival.pitHeight > 0f && Mathf.Abs(Rival.pitHeight - field.pitHeight) > 1f) Rival = null;
+            }
         }
 
         void OnDestroy()

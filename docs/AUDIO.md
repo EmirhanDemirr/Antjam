@@ -47,6 +47,23 @@ G-force stresi (odun gıcırtısı, metal rezonansı) ve dalış hızlanması ay
 Müzik katmanları artık **Combo** ve **SonicCharge** değerlerine de bağlanabilir (hız ve yükseklik zaten vardı):
 hızlandıkça perküsyon, combo yükseldikçe bas gibi.
 
+## Kayıtlar (Fatih'in `~/Desktop/VortexGameAudio` klasöründen, 1 Ara 2026)
+
+Orijinaller değişmedi; projeye kopyaları alındı (`Assets/_Project/Audio/SFX/`).
+
+| Dosya (projede) | Kaynak | Nerede çalar | Not |
+|---|---|---|---|
+| `pull_up.wav` | `claw_airhit_audio2_big.wav` | Dalıştan sonra Shift bırakılınca (ilk güçlü kanat vuruşu) | Sentezdeki pull-up sesinin yerine. Sondaki 334 ms sessizlik kesildi |
+| `wing_dash.wav` | `dash_audio.wav` | Yerden havalanış; W ile itkiye başlarken ilk vuruş (daha kısık) | Yavaş ilk 120 ms kesildi, 12 ms giriş yumuşatması: tepe noktası 360 ms yerine 240 ms'de |
+| `sonic_sub.wav` | `sonic_ses_sonrasi_tatminedicibass_audio.wav` | Sonic burst'ün altında; falcon strike'ta daha kısık | Sentez patlamasının yanında çalar (yerine değil); sentez %75'e iner. 1,2 sn içinde iki kez çalmaz |
+
+Seviyeler (olay dosyalarında, `Audio/Events/`): `pull_up` 0,62-0,70; `wing_dash` 0,80-0,90; `sonic_sub` 0,60 (perde rastgeleliği yok).
+`boyutsal_kesiş_sesi.wav` aynı klasörde duruyor, kullanılmadı.
+
+**Sonic öncesi yükseliş** (sentez, `MomentSynthCore`): iki akortsuz testere dişi ve bir beşli, açılan rezonanslı bir filtreden
+geçer; dolum arttıkça iki oktav tırmanır, titreşimi hızlanır, üstünde yukarı süpüren bir hışırtı ve altında alçak bir kabarma
+vardır. Tam dolumda −16 dB RMS (patlama −9). `FlightAudioSettings` > moments > `sonicCharge` ile seviyesi ayarlanır.
+
 ## Geliştiriciler için: bağlamak 3 satır
 
 Prototipteki `KiwiController` için gerekmez (köprü yapıyor). Başka bir uçan nesne, yeni bir kontrolcü ya da

@@ -128,7 +128,10 @@ namespace Antjam.Moves
             if (Finished) return;
             Finished = true;
             FinishTime = playSeconds;
-            TimeBonus = Mathf.Max(0, Mathf.RoundToInt((_settings.parSeconds - playSeconds) * _settings.pointsPerSecondUnderPar));
+            // the par time is given for a pit 220 m deep and grows with the pit
+            var field = Antjam.Wind.WindField.Instance;
+            float par = _settings.parSeconds * (field != null ? Mathf.Max(0.25f, field.pitHeight / 220f) : 1f);
+            TimeBonus = Mathf.Max(0, Mathf.RoundToInt((par - playSeconds) * _settings.pointsPerSecondUnderPar));
             int total = Total;
             Medal = total >= _settings.goldScore ? 3 : total >= _settings.silverScore ? 2 : total >= _settings.bronzeScore ? 1 : 0;
             NewBest = total > Best;
