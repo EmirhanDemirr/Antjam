@@ -133,15 +133,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 37.15564
+      value: 48.30233
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 38
+      value: 57
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 31.177282
+      value: 40.530464
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -214,10 +214,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Level.DebrisField
   count: 36
-  minHeight: 30
-  maxHeight: 210
-  minRadius: 22
-  maxRadius: 60
+  minHeight: 45
+  maxHeight: 315
+  minRadius: 28.599998
+  maxRadius: 78
   sizeRange: {x: 0.6, y: 2.8}
   speedMultiplier: 0.8
   material: {fileID: 2100000, guid: 39edba58ce3432542a87214bb06171ae, type: 2}
@@ -278,7 +278,7 @@ Transform:
   m_GameObject: {fileID: 163303120}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -9.382524, y: 120, z: -53.210953}
+  m_LocalPosition: {x: -12.19728, y: 180, z: -69.17423}
   m_LocalScale: {x: 8, y: 8, z: 34}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -521,6 +521,14 @@ MonoBehaviour:
   airHeight: 1.3
   followSharpness: 4
   rollFollow: 0.35
+  mouseSensitivity: 3
+  invertY: 0
+  minPitch: -25
+  maxPitch: 70
+  groundPitch: 18
+  groundPivotHeight: 0.7
+  recenterDelay: 1.5
+  recenterSpeed: 120
   baseFov: 62
   maxFov: 86
   fovSpeedMin: 6
@@ -539,7 +547,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Audio.WindAudio
   kiwi: {fileID: 1615672263}
-  pitHeight: 220
+  pitHeight: 330
   masterVolume: 0.6
 --- !u!81 &345270378
 AudioListener:
@@ -592,7 +600,7 @@ Transform:
   m_GameObject: {fileID: 350840555}
   serializedVersion: 2
   m_LocalRotation: {x: 0.28260627, y: 0, z: 0, w: 0.959236}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 10.431999, y: 1.4, z: 3.4452457}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -692,15 +700,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -37.47655
+      value: -48.719513
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 168
+      value: 252
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 64.911285
+      value: 84.38467
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -819,15 +827,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -10.511236
+      value: -13.664606
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 104
+      value: 156
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -59.6122
+      value: -77.49586
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -1225,7 +1233,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 402c75ba99e969842b6cd997a1170ff3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Level.Lake
-  radius: 22
+  radius: 28.599998
   waterMaterial: {fileID: 2100000, guid: 2f7f2ad4b35e3154f98e2c88d509f7da, type: 2}
   pit: {fileID: 902467048}
 --- !u!4 &672029980
@@ -1304,7 +1312,7 @@ Transform:
   m_GameObject: {fileID: 717503446}
   serializedVersion: 2
   m_LocalRotation: {x: 0.2750914, y: 0, z: 0, w: 0.9614181}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 12.170663, y: 1.3669552, z: 3.9111195}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1451,7 +1459,7 @@ Transform:
   m_GameObject: {fileID: 837672228}
   serializedVersion: 2
   m_LocalRotation: {x: 0.21890405, y: 0, z: 0, w: 0.9757464}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 11.301331, y: 1.4, z: 3.6781864}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1564,7 +1572,7 @@ Transform:
   m_GameObject: {fileID: 845185031}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 10.431995, y: 2.9, z: 4.6152472}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1687,7 +1695,7 @@ Transform:
   m_GameObject: {fileID: 855113759}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 11.301332, y: 2.9, z: 4.848185}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1779,11 +1787,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3825a3c5d6281a04ebaa2084cc5e4da2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Level.PitGenerator
-  height: 220
-  bottomRadius: 48
-  topRadius: 95
+  height: 330
+  bottomRadius: 62.399998
+  topRadius: 123.49999
   flare: 1.6
-  lakeRadius: 22
+  lakeRadius: 28.599998
   lakeDepth: 4
   shoreHeight: 0.6
   noiseAmplitude: 5
@@ -1793,6 +1801,13 @@ MonoBehaviour:
   rings: 48
   wallMaterial: {fileID: 2100000, guid: 19d0aa0e200ea0449ba37ad180e47a5a, type: 2}
   floorMaterial: {fileID: 2100000, guid: 82d73dbc3eb5265409ac6a2223e3b666, type: 2}
+  decorate: 1
+  decorDensity: 1
+  decorRock: {fileID: 0}
+  decorWood: {fileID: 0}
+  decorFoliage: {fileID: 0}
+  decorMetal: {fileID: 0}
+  decorReed: {fileID: 0}
 --- !u!4 &902467049
 Transform:
   m_ObjectHideFlags: 0
@@ -1822,15 +1837,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -44.347767
+      value: -57.652096
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 72
+      value: 108
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 25.604198
+      value: 33.285458
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2011,7 +2026,7 @@ Transform:
   m_GameObject: {fileID: 981228342}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 11.3013315, y: 2.9, z: 4.8481855}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2119,14 +2134,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Wind.VortexSwirlLines
   lineCount: 26
-  minRadius: 10
-  maxRadius: 42
+  minRadius: 13
+  maxRadius: 54.6
   height: 230
   angularSpeed: 28
   riseSpeed: 5
   trailTime: 3.5
   width: 0.9
-  color: {r: 0.3, g: 0.95, b: 0.35, a: 0.45}
+  lineColor: {r: 0.92, g: 0.92, b: 0.92, a: 0.75}
   material: {fileID: 2100000, guid: df7f7a4f9517c414aac031b52693c910, type: 2}
 --- !u!1 &1041887099
 GameObject:
@@ -2155,7 +2170,7 @@ Transform:
   m_GameObject: {fileID: 1041887099}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 12.170664, y: 2.8040185, z: 5.0811186}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2232,7 +2247,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -30.070164
+      value: -39.091213
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.y
@@ -2240,7 +2255,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -10.944645
+      value: -14.228038
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2304,15 +2319,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -38.07655
+      value: -49.49951
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 168.5
+      value: 252.75
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 65.950516
+      value: 85.735664
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2361,15 +2376,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -53.067997
+      value: -68.988396
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 196
+      value: 294
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -63.243996
+      value: -82.21719
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2441,11 +2456,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 78c221f4aa032a64aad5c1ca4a5c6998, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Wind.WindField
-  coreRadius: 20
+  coreRadius: 26
   maxTangentialSpeed: 11
   spinDirection: 1
   updraftRingFactor: 1.35
-  updraftRingWidth: 12
+  updraftRingWidth: 15.599999
   maxUpdraft: 4.8
   coreDowndraft: 7
   wallSink: 0.8
@@ -2453,7 +2468,7 @@ MonoBehaviour:
   turbulenceStrength: 2.2
   turbulenceScale: 0.06
   turbulenceSpeed: 0.35
-  pitHeight: 220
+  pitHeight: 330
   tangentialByHeight:
     serializedVersion: 2
     m_Curve:
@@ -2691,15 +2706,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -45.386997
+      value: -59.003094
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 72.5
+      value: 108.75
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 26.204199
+      value: 34.065456
       objectReference: {fileID: 0}
     - target: {fileID: 3401417023541478397, guid: 828c2a3800d46084aa5efd23853b3e9d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2793,7 +2808,7 @@ Transform:
   m_GameObject: {fileID: 1334123846}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 12.170664, y: 2.8040185, z: 5.0811195}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2923,7 +2938,7 @@ MonoBehaviour:
   player1VisualPrefab: {fileID: 7971811308632835266, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
   wingMaterial: {fileID: 2100000, guid: ea30e96da518fd143b3b0182f23dfbb4, type: 2}
   introDropHeight: 95
-  exitHeight: 214
+  exitHeight: 321
   menuScene: MainMenu
 --- !u!4 &1426256390
 Transform:
@@ -3484,9 +3499,9 @@ MonoBehaviour:
   radius: 28
   maxParticles: 450
   lifetime: 2.2
-  updraftColor: {r: 0.55, g: 1, b: 0.6, a: 0.55}
-  downdraftColor: {r: 1, g: 0.45, b: 0.35, a: 0.45}
-  neutralColor: {r: 0.9, g: 0.95, b: 0.85, a: 0.3}
+  upColor: {r: 1, g: 1, b: 1, a: 0.7}
+  downColor: {r: 0.08, g: 0.08, b: 0.08, a: 0.6}
+  calmColor: {r: 0.7, g: 0.7, b: 0.7, a: 0.25}
 --- !u!199 &1698676409
 ParticleSystemRenderer:
   serializedVersion: 7
@@ -5795,7 +5810,7 @@ Transform:
   m_GameObject: {fileID: 1704868596}
   serializedVersion: 2
   m_LocalRotation: {x: 0.19315174, y: 0, z: 0, w: 0.9811689}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 10.431997, y: 1.4, z: 3.4452436}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -5928,15 +5943,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 64.512764
+      value: 83.86659
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 136
+      value: 204
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 11.375341
+      value: 14.787943
       objectReference: {fileID: 0}
     - target: {fileID: 5008123145033414003, guid: 84daba7c667dc224fa0695a9895a41a3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -6129,7 +6144,7 @@ Transform:
   m_GameObject: {fileID: 1790079215}
   serializedVersion: 2
   m_LocalRotation: {x: 0.25291723, y: 0, z: 0, w: 0.96748793}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 11.301331, y: 1.4, z: 3.6781821}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6242,7 +6257,7 @@ Transform:
   m_GameObject: {fileID: 1831163560}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 10.431999, y: 2.9, z: 4.615245}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6333,7 +6348,7 @@ Transform:
   m_GameObject: {fileID: 1832615826}
   serializedVersion: 2
   m_LocalRotation: {x: 0.23090163, y: 0, z: 0, w: 0.9729771}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 10.431994, y: 1.4, z: 3.4452467}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6512,7 +6527,7 @@ Transform:
   m_GameObject: {fileID: 2046049483}
   serializedVersion: 2
   m_LocalRotation: {x: 0.2280704, y: 0, z: 0, w: 0.9736447}
-  m_LocalPosition: {x: 0, y: 1.4, z: 0.5}
+  m_LocalPosition: {x: 12.170667, y: 1.3669552, z: 3.9111204}
   m_LocalScale: {x: 0.25, y: 1.5, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6625,7 +6640,7 @@ Transform:
   m_GameObject: {fileID: 2102196716}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9, z: 1.4}
+  m_LocalPosition: {x: 10.431998, y: 2.9, z: 4.6152463}
   m_LocalScale: {x: 2.2, y: 1.4, z: 2.6}
   m_ConstrainProportionsScale: 0
   m_Children: []
