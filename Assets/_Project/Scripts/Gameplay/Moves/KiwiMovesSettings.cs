@@ -111,7 +111,12 @@ namespace Antjam.Moves
 
         [Header("His")]
         public bool hitStop = true;
+        [Tooltip("Hız çizgileri, kanat izleri ve sonic'e yaklaşırken biriken sarı enerji.")]
         public bool speedLines = true;
+        [Tooltip("Çarpışma efekti: toz, kıvılcım, halka, parlama, kamera vuruşu.")]
+        public bool impactFx = true;
+        [Tooltip("Çarpışma efektinin başladığı ve en güçlü olduğu çarpma hızı (m/s).")]
+        public float impactFxMinSpeed = 4f, impactFxFullSpeed = 28f;
         public bool hud = true;
 
         static KiwiMovesSettings s_instance;

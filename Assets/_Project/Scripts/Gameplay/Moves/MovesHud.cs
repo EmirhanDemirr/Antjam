@@ -138,7 +138,8 @@ namespace Antjam.Moves
             if (MovesFx.FlashAlpha > 0.003f)
             {
                 GUI.matrix = Matrix4x4.identity;
-                Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(1f, 1f, 1f, MovesFx.FlashAlpha));
+                var flash = MovesFx.FlashColor; flash.a = MovesFx.FlashAlpha;
+                Fill(new Rect(0, 0, Screen.width, Screen.height), flash);
             }
         }
 

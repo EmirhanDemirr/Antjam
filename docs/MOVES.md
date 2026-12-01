@@ -80,6 +80,22 @@ Aynı noktadan 5 sn'lik karşılaştırma, klavye eller serbest / fare ufka niş
 çukurun karşısına geçerken +2,6 m / +10,2 m (tutunma kaybı olan kare sayısı 539 / 19).
 Gerçek fareyle denenmedi: testte nişan koddan verildi.
 
+## Görsel his (hepsi kodla üretilir, hazır asset yok)
+
+| An | Ne görünür |
+|---|---|
+| Hızlanma | Kamera çevresinde hız çizgileri; 17 m/s'den sonra kanat uçlarından iz, dalışta gövdeden kalın iz. Kiwi'de Emir'in `WingTipTrails` bileşeni varsa kanat ucu izlerini o çizer, buradakiler kapanır (çift iz olmasın) |
+| Sonic'e yaklaşma | İzler sarıya döner, kiwi'den geriye sarı kıvılcımlar akar, önünde daralıp parlayan sarı bir basınç halkası oluşur |
+| Sonic burst | Üç sarı-beyaz şok halkası, her yöne kıvılcım yağmuru, sıcak renkli ekran parlaması, an durması, FOV vuruşu. Sonraki 2,5 sn kiwi sarı iz bırakır |
+| Çarpışma (4 m/s'den itibaren) | Temas noktasında parlak çekirdek, yüzeyden fırlayan turuncu kıvılcımlar, yumuşak toz, yayılan halka, parlama, kamera sarsıntısı ve FOV vuruşu; orta şiddetten itibaren an durması. Şiddet çarpma hızıyla ölçeklenir (28 m/s'de tam) |
+| Falcon strike | Enkaz parçaları ve sarı kıvılcımlar, sarı parlama |
+| Rüzgâr halkası | Halka yönünde turkuaz kıvılcım ve genişleyen halka |
+| İtki | Her kanat çırpışında geriye hava püskürmesi |
+
+İki malzeme dosyası (`Data/Resources/MovesFxGlow.mat` parlayan, `MovesFxSoft.mat` toz) **Tools > Fatih > Mekanik Ayarları**
+ile üretilir; yumuşak nokta dokusu malzemenin içine gömülüdür (resim dosyası yok). Eksik olurlarsa efektler düz
+malzemeyle (köşeli) çalışmaya devam eder. Kapatmak için: `speedLines` (çizgiler, izler, sarı birikme), `impactFx`, `hitStop`.
+
 ## Ölçümler (otopilot, 1 Ara 2026, editörde)
 
 Kapalı kanatla dik dalış, saniye saniye bağıl hava hızı (m/s):
