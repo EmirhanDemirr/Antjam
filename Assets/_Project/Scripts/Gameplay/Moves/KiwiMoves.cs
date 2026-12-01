@@ -36,6 +36,8 @@ namespace Antjam.Moves
         public int BestCombo { get; private set; }
         /// <summary>0..1 time left before the combo is lost.</summary>
         public float ComboTimeLeft01 => Combo > 0 ? Mathf.Clamp01(_comboTimer / Mathf.Max(0.1f, _settings.comboSeconds)) : 0f;
+        /// <summary>1 right after a sonic burst, falling to 0 as its strike window runs out.</summary>
+        public float StrikeWindow01 => Mathf.Clamp01(_strikeWindow / Mathf.Max(0.1f, _settings.sonicStrikeWindow));
         public int SonicBursts { get; private set; }
         public int Strikes { get; private set; }
         public int NearMisses { get; private set; }
@@ -55,9 +57,11 @@ namespace Antjam.Moves
         GameManager _game;
 
         bool _sonicArmed = true;
-        float _strikeWindow, _zoomTimer, _zoomPower, _comboTimer;
+        float _strikeWindow, _comboTimer;
+        bool _diving;
+        float _diveStartY, _zoomTargetY, _zoomUntil;
         bool _near;
-        float _nearCooldown, _impactTime = -10f;
+        float _nearCooldown, _impactTime = -10f, _impactFxTime = -10f;
         readonly RaycastHit[] _hits = new RaycastHit[8];
         readonly HashSet<Collider> _shattered = new HashSet<Collider>();
         readonly Collider[] _overlap = new Collider[64];
@@ -101,6 +105,9 @@ namespace Antjam.Moves
             if (_settings.speedLines) MovesFx.EnsureSpeedLines(this);
             if (GetComponent<MouseAim>() == null) gameObject.AddComponent<MouseAim>();
             if (GetComponent<FlightAssist>() == null) gameObject.AddComponent<FlightAssist>();
+            if (_settings.scoreEnabled && GetComponent<RunScore>() == null) gameObject.AddComponent<RunScore>();
+            if (GetComponent<MovesTutorial>() == null) gameObject.AddComponent<MovesTutorial>();
+            if (_settings.ghostEnabled && GetComponent<GhostRival>() == null) gameObject.AddComponent<GhostRival>();
         }
 
         void OnDestroy()
@@ -124,11 +131,12 @@ namespace Antjam.Moves
             if (!flying)
             {
                 SonicCharge = 0f;
-                _zoomTimer = 0f;
+                _zoomUntil = 0f; _diving = false; _lock = null; _hover = null; NearbyTargets.Clear();
                 _near = false;
                 if (!_sonicArmed && Airspeed < _settings.sonicRearmSpeed) _sonicArmed = true;
                 // feet on the ground or in the water: the run is over
-                if (Combo > 0 && (mode == KiwiController.Mode.Ground || mode == KiwiController.Mode.Water || !_kiwi.HasWings)) LoseCombo();
+                // (so is it when the game takes the kiwi over: the ending, the crafting table)
+                if (Combo > 0 && (mode == KiwiController.Mode.Ground || mode == KiwiController.Mode.Water || !_kiwi.HasWings || !Playing)) LoseCombo();
                 if (_settings.sonicEnabled) FlightAudio.SetSonicCharge(0f);
                 return;
             }
@@ -137,7 +145,8 @@ namespace Antjam.Moves
             Vector3 direction = speed > 0.5f ? velocity / speed : transform.forward;
 
             Dive(direction);
-            Zoom(direction, dt);
+            Zoom(direction, speed);
+            direction = Target(direction, speed, dt);
             Sonic(direction);
             Strike(direction, speed, dt);
             NearMiss(direction, speed);
@@ -148,32 +157,169 @@ namespace Antjam.Moves
 
         void Dive(Vector3 direction)
         {
-            if (!_settings.diveEnabled || _kiwi.Tuck < 0.5f) return;
-            float steep = Mathf.Clamp01(-direction.y * 1.25f);   // 0 level, 1 from about 53 degrees down
+            bool folded = _kiwi.Tuck > 0.5f;
+            float y = _body.position.y;
+            if (folded && !_diving)
+            {
+                // a dive begins: remember where from, the pull-up will bring the kiwi back above it
+                _diving = true;
+                _diveStartY = y;
+                _zoomUntil = 0f;
+            }
+            else if (!folded && _diving)
+            {
+                _diving = false;
+                float drop = _diveStartY - y;
+                if (_settings.zoomEnabled && drop >= _settings.zoomMinDrop)
+                {
+                    _zoomTargetY = _diveStartY + _settings.zoomBonus + _settings.zoomBonusPerDrop * drop;
+                    _zoomUntil = Time.time + _settings.zoomSeconds;
+                }
+            }
+
+            if (!_settings.diveEnabled || !folded) return;
+            float steep = Mathf.Clamp01(-direction.y * 2f);   // 0 level, 1 from 30 degrees down
             if (steep <= 0f) return;
             float heavy = Mathf.InverseLerp(3.3f, 4.9f, _body.mass);
             float accel = _settings.diveAccel * Mathf.Lerp(_settings.diveLightFactor, _settings.diveHeavyFactor, heavy);
+            // the nearer the sonic threshold, the harder the pull: the last stretch must not drag
+            accel *= 1f + _settings.diveChargeBoost * SonicCharge;
             _body.AddForce(direction * (accel * steep * _kiwi.Tuck), ForceMode.Acceleration);
         }
 
         void OnUnfoldPopped()
         {
             if (!_settings.zoomEnabled || !Playing) return;
-            _zoomPower = Mathf.InverseLerp(14f, 42f, Airspeed);
-            if (_zoomPower <= 0f) return;
-            _zoomTimer = _settings.zoomSeconds;
-            if (_zoomPower > 0.45f) Register("PULL-UP");
-            if (_camera != null) _camera.Shake(0.12f + 0.2f * _zoomPower);
-            MovesFx.FovPunch(4f + 8f * _zoomPower);
+            float power = Mathf.InverseLerp(14f, 42f, Airspeed);
+            if (power <= 0f) return;
+            if (power > 0.45f) Register("PULL-UP");
+            if (_camera != null) _camera.Shake(0.12f + 0.2f * power);
+            MovesFx.FovPunch(4f + 8f * power);
         }
 
-        void Zoom(Vector3 direction, float dt)
+        /// <summary>Height the pull-up is carrying the kiwi to, or 0 when no pull-up is under way.</summary>
+        public float ZoomTargetY => Time.time < _zoomUntil ? _zoomTargetY : 0f;
+
+        // After a dive the kiwi is given back what the air took: enough energy to arrive, still flying, a little
+        // above where the dive began. Part of it is push along the flight (the player turns it into height by
+        // pulling up), part of it lifts straight up.
+        void Zoom(Vector3 direction, float speed)
         {
-            if (_zoomTimer <= 0f) return;
-            _zoomTimer -= dt;
-            if (_kiwi.Tuck > 0.5f) { _zoomTimer = 0f; return; }   // folded again: the pull-up is over
-            float left = Mathf.Clamp01(_zoomTimer / Mathf.Max(0.1f, _settings.zoomSeconds));
-            _body.AddForce(direction * (_settings.zoomAccel * _zoomPower * left), ForceMode.Acceleration);
+            if (Time.time >= _zoomUntil) return;
+            if (_kiwi.Tuck > 0.5f) { _zoomUntil = 0f; return; }   // folded again: a new dive
+            float y = _body.position.y;
+            if (y >= _zoomTargetY) { _zoomUntil = 0f; return; }
+            float arrive = _settings.zoomArriveSpeed;
+            float need = 9.81f * (_zoomTargetY - y) + 0.5f * arrive * arrive;
+            float deficit = need - 0.5f * speed * speed;
+            if (deficit <= 0f) return;
+            float accel = Mathf.Min(_settings.zoomMaxAccel, deficit / (Mathf.Max(4f, speed) * 0.6f));
+            // partly straight up: the height comes even from a pull-up that is not flown perfectly
+            Vector3 push = (direction * (1f - _settings.zoomLift) + Vector3.up * _settings.zoomLift).normalized;
+            _body.AddForce(push * accel, ForceMode.Acceleration);
+        }
+
+        // ------------------------------------------------------------------ targets in a dive
+
+        /// <summary>The piece of debris the dive is locked on, null if none.</summary>
+        public Transform LockedTarget => _lock != null && _lock.enabled ? _lock.transform : null;
+        /// <summary>Pieces of debris ahead that could be struck (for marking them on screen).</summary>
+        public readonly List<Transform> NearbyTargets = new List<Transform>();
+
+        Collider[] _debris = new Collider[0];
+        float _nextDebrisScan;
+        Collider _lock;
+        Vector3 _lockLastCenter;
+        bool _lockFresh;
+
+        /// <summary>The piece under the aim right now: what a left click would lock. Null if none.</summary>
+        public Transform HoverTarget => _hover != null && _hover.enabled && _hover != _lock ? _hover.transform : null;
+        Collider _hover;
+
+        /// <summary>What a left click does: lock the piece under the aim, or with nothing there, let go of the lock.</summary>
+        public void ClickTarget()
+        {
+            if (_hover != null && _hover.enabled && _hover != _lock)
+            {
+                _lock = _hover; _lockFresh = true;
+                FlightAudio.Play(Sfx.UiClick);
+                var director = FlightAudioDirector.Instance;
+                if (director != null && director.Moments != null) director.Moments.Trigger(Moment.ComboNote, 0.5f, 0f, FlightAudioSettings.Get().RockHz(7) * 2f);
+            }
+            else if (_hover == null) _lock = null;
+        }
+
+        void Update()
+        {
+            // the click is read here (it lasts one frame), the pieces are looked for in the physics step
+            if (!_settings.targetAssist || !Playing || Cursor.lockState != CursorLockMode.Locked) return;
+            if (_kiwi.CurrentMode != KiwiController.Mode.Air || !_kiwi.HasWings) return;
+            if (Input.GetMouseButtonDown(0)) ClickTarget();
+        }
+
+        // Nothing is locked unless the player says so. The pieces ahead are marked in a dive; the one under the
+        // aim is offered; a left click locks it. Only then, and only in a dive, is the flight bent towards where
+        // that piece is going to be. A dive made for the speed alone is left alone.
+        Vector3 Target(Vector3 direction, float speed, float dt)
+        {
+            NearbyTargets.Clear();
+            _hover = null;
+            if (!_settings.strikeEnabled || !_settings.targetAssist) { _lock = null; return direction; }
+
+            if (Time.time >= _nextDebrisScan)
+            {
+                _nextDebrisScan = Time.time + 3f;
+                var found = new List<Collider>();
+                foreach (var field in FindObjectsByType<DebrisField>(FindObjectsInactive.Exclude))
+                    foreach (var collider in field.GetComponentsInChildren<Collider>(true))
+                        if (collider.transform != field.transform) found.Add(collider);
+                _debris = found.ToArray();
+            }
+
+            Vector3 position = _body.position;
+            bool hunting = _kiwi.Tuck > 0.5f || _strikeWindow > 0f;
+            // "under the aim": with mouse aim that is the aim itself, without it the flight path
+            Vector3 look = direction;
+            var aim = MouseAim.Instance;
+            bool aiming = aim != null && aim.Active;
+            if (aiming) look = aim.AimDirection;
+            float pickAngle = aiming ? _settings.targetLockAngle : _settings.targetLockAngle * 1.4f;
+
+            float best = float.MaxValue;
+            for (int i = 0; i < _debris.Length; i++)
+            {
+                var collider = _debris[i];
+                if (collider == null || !collider.enabled) continue;
+                Vector3 to = collider.bounds.center - position;
+                float distance = to.magnitude;
+                if (distance > _settings.targetRange || distance < 1f) continue;
+                float angle = Vector3.Angle(look, to);
+                if (hunting && Mathf.Min(angle, Vector3.Angle(direction, to)) < _settings.targetShowAngle) NearbyTargets.Add(collider.transform);
+                if (angle > pickAngle) continue;
+                float score = angle + distance * 0.05f;
+                if (score < best) { best = score; _hover = collider; }
+            }
+
+            // a lock lasts until the piece is gone, far away, or well behind
+            if (_lock != null)
+            {
+                Vector3 to = _lock.bounds.center - position;
+                if (!_lock.enabled || to.magnitude > _settings.targetRange * 1.3f || Vector3.Dot(direction, to.normalized) < -0.3f) _lock = null;
+            }
+            if (_lock == null) return direction;
+
+            Vector3 center = _lock.bounds.center;
+            Vector3 targetVelocity = _lockFresh ? Vector3.zero : (center - _lockLastCenter) / dt;
+            _lockLastCenter = center; _lockFresh = false;
+            if (!hunting || speed < _settings.strikeMinSpeed * 0.6f || _settings.strikeHoming <= 0f) return direction;
+            // aim at where the piece will be when the kiwi gets there
+            float eta = Mathf.Min(1.5f, (center - position).magnitude / Mathf.Max(5f, speed));
+            Vector3 want = (center + targetVelocity * eta - position).normalized;
+            // close in, the pull tightens: the last metres decide the hit
+            float closing = Mathf.Lerp(2f, 1f, Mathf.InverseLerp(8f, 25f, (center - position).magnitude));
+            Vector3 bent = Vector3.RotateTowards(direction, want, _settings.strikeHoming * closing * Mathf.Deg2Rad * dt, 0f);
+            _body.linearVelocity = bent * speed;
+            return bent;
         }
 
         // ------------------------------------------------------------------ sonic burst
@@ -190,8 +336,12 @@ namespace Antjam.Moves
             }
             SonicCharge = Mathf.InverseLerp(_settings.sonicChargeFromSpeed, _settings.sonicSpeed, Airspeed);
             if (Airspeed < _settings.sonicSpeed) { FlightAudio.SetSonicCharge(SonicCharge); return; }
+            Burst(direction);
+        }
 
-            // the burst
+        // the shock wave itself: at the speed threshold, or set off early by a strike made close to it
+        void Burst(Vector3 direction)
+        {
             _sonicArmed = false;
             SonicCharge = 0f;
             SonicBursts++;
@@ -199,8 +349,7 @@ namespace Antjam.Moves
             FlightAudio.SonicBurst();
             _body.AddForce(direction * _settings.sonicSurge, ForceMode.VelocityChange);
             Vector3 position = _body.position;
-            MovesFx.ShockRing(position, direction, _settings.sonicRadius);
-            MovesFx.Flash(0.55f);
+            MovesFx.SonicBurst(position, direction, _settings.sonicRadius);
             MovesFx.FovPunch(16f);
             if (_settings.hitStop) MovesFx.HitStop(0.07f);
             if (_camera != null) _camera.Shake(0.6f);
@@ -209,8 +358,9 @@ namespace Antjam.Moves
             // the shock wave takes the debris around with it; each piece counts
             int count = Physics.OverlapSphereNonAlloc(position, _settings.sonicRadius, _overlap, ObstacleMask, QueryTriggerInteraction.Ignore);
             int broken = 0;
+            // (not the piece the dive is locked on: that one is left for the strike)
             for (int i = 0; i < count; i++)
-                if (IsDebris(_overlap[i]) && Shatter(_overlap[i], direction)) broken++;
+                if (_overlap[i] != _lock && IsDebris(_overlap[i]) && Shatter(_overlap[i], direction)) broken++;
             for (int i = 0; i < broken && i < 4; i++) Register("SHOCKWAVE");
         }
 
@@ -231,9 +381,12 @@ namespace Antjam.Moves
             // look far enough ahead to get there before the physics does: a strike is not a crash
             float reach = speed * dt * 2f + _settings.strikeReach;
             int count = Physics.SphereCastNonAlloc(_body.position, _settings.strikeReach, direction, _hits, reach, ObstacleMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
+            // a sweep does not report what it already touches at its start, and the debris moves: a piece drifting
+            // in from the side would be missed and become a crash. So what is already within reach counts too.
+            int near = Physics.OverlapSphereNonAlloc(_body.position, _settings.strikeReach, _overlap, ObstacleMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count + near; i++)
             {
-                var collider = _hits[i].collider;
+                var collider = i < count ? _hits[i].collider : _overlap[i - count];
                 if (!IsDebris(collider) || !Shatter(collider, direction)) continue;
                 Strikes++;
                 float power = Mathf.InverseLerp(_settings.strikeMinSpeed, 45f, speed);
@@ -247,9 +400,18 @@ namespace Antjam.Moves
                 _body.linearVelocity = v;
 
                 if (_camera != null) _camera.Shake(0.3f + 0.25f * power);
+                MovesFx.Flash(0.18f + 0.15f * power, MovesFx.Energy);
                 MovesFx.FovPunch(6f + 6f * power);
                 if (_settings.hitStop) MovesFx.HitStop(0.05f);
                 Register("STRIKE");
+                // struck while the burst was nearly there: the hit sets it off (a dive at a target is not
+                // punished for arriving a moment before the threshold)
+                if (_settings.sonicEnabled && _sonicArmed && SonicCharge >= _settings.sonicOnStrikeCharge)
+                {
+                    Vector3 away = _body.linearVelocity;
+                    Burst(away.sqrMagnitude > 1f ? away.normalized : direction);
+                    FlightAudio.SetSonicCharge(0f);
+                }
                 break;
             }
         }
@@ -281,6 +443,20 @@ namespace Antjam.Moves
         }
 
         // ------------------------------------------------------------------ near miss
+
+        // every solid hit is felt, not only the ones hard enough to damage the wing
+        void OnCollisionEnter(Collision collision)
+        {
+            if (!_settings.impactFx || collision.contactCount == 0) return;
+            var mode = _kiwi.CurrentMode;
+            if (mode == KiwiController.Mode.Scripted || mode == KiwiController.Mode.Frozen) return;
+            var contact = collision.GetContact(0);
+            float impact = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
+            if (impact < _settings.impactFxMinSpeed || Time.time - _impactFxTime < 0.15f) return;
+            _impactFxTime = Time.time;
+            float power = Mathf.InverseLerp(_settings.impactFxMinSpeed, _settings.impactFxFullSpeed, impact);
+            MovesFx.Impact(contact.point, contact.normal, power, _camera, _settings.hitStop);
+        }
 
         void OnHardImpact(float speed)
         {
@@ -340,6 +516,7 @@ namespace Antjam.Moves
             Vector3 bent = Vector3.Slerp(speed > 0.5f ? v / speed : axis, axis, _settings.ringRedirect) * speed;
             _body.linearVelocity = bent + axis * _settings.ringBoost;
             FlightAudio.Boost(1f);
+            MovesFx.RingBurst(ring.transform.position, axis);
             MovesFx.FovPunch(9f);
             if (_camera != null) _camera.Shake(0.2f);
             Register("RING");

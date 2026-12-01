@@ -7,7 +7,7 @@ namespace Antjam.Moves
 {
     /// <summary>
     /// Two things that make the flying forgiving:
-    ///   - Thrust (W with mouse aim, or left mouse button): the kiwi beats its wings hard and accelerates towards
+    ///   - Thrust (W with mouse aim, Q with keyboard flying): the kiwi beats its wings hard and accelerates towards
     ///     the aim, up as well as down. It runs on energy: climbing costs more, gliding and rising air give it
     ///     back, and every move (strike, near miss, ring, sonic burst) refills a part of it.
     ///   - Hover (S with mouse aim, or right mouse button): the wings spread wide, the kiwi brakes hard and then
@@ -24,6 +24,9 @@ namespace Antjam.Moves
 
         /// <summary>0..1 energy left for thrust.</summary>
         public float Energy { get; private set; } = 1f;
+        /// <summary>Enerji tamamen bitince geri dolmayan süre (sn, kalan). Bu sürede çubuk kırmızı. (Emir)</summary>
+        public float ExhaustedTimer { get; private set; }
+        public bool Exhausted => ExhaustedTimer > 0f;
         public bool Thrusting { get; private set; }
         public bool Hovering { get; private set; }
 
@@ -62,6 +65,7 @@ namespace Antjam.Moves
         void OnMove(string move, int combo)
         {
             if (move == "SHOCKWAVE") return;
+            if (Exhausted) return; // tükenmişken hareketler de doldurmaz
             Energy = Mathf.Min(1f, Energy + _settings.energyPerMove);
         }
 
@@ -71,7 +75,8 @@ namespace Antjam.Moves
             bool play = _kiwi.InputEnabled && Cursor.lockState == CursorLockMode.Locked;
             var aim = MouseAim.Instance;
             bool aiming = aim != null && aim.Active;
-            _thrustHeld = ForceThrust || (play && _settings.thrustEnabled && (Input.GetMouseButton(0) || (aiming && (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)))));
+            // W with mouse aim; with keyboard flying W is the nose, so thrust is Q there (the left button picks targets)
+            _thrustHeld = ForceThrust || (play && _settings.thrustEnabled && (aiming ? Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) : Input.GetKey(KeyCode.Q)));
             _hoverHeld = ForceHover || (play && _settings.hoverEnabled && (Input.GetMouseButton(1) || (aiming && (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)))));
         }
 
@@ -82,11 +87,12 @@ namespace Antjam.Moves
             bool playing = _kiwi.InputEnabled && (_game == null || _game.CurrentState == GameManager.State.Play);
             bool flying = mode == KiwiController.Mode.Air && _kiwi.HasWings && playing;
             Thrusting = Hovering = false;
+            if (ExhaustedTimer > 0f) ExhaustedTimer = Mathf.Max(0f, ExhaustedTimer - dt);
 
             if (!flying)
             {
                 // on the ground the kiwi catches its breath at once
-                if (mode == KiwiController.Mode.Ground || mode == KiwiController.Mode.Water) { Energy = 1f; _empty = false; }
+                if (mode == KiwiController.Mode.Ground || mode == KiwiController.Mode.Water) { Energy = 1f; _empty = false; ExhaustedTimer = 0f; }
                 return;
             }
 
@@ -104,7 +110,9 @@ namespace Antjam.Moves
                 if (speed > _settings.hoverSpeed)
                     _body.AddForce(-flat / speed * Mathf.Min(_settings.hoverBrake, (speed - _settings.hoverSpeed) / dt), ForceMode.Acceleration);
                 // floating costs a little energy; with none left the kiwi still brakes but sinks faster
+                float before = Energy;
                 Energy = Mathf.Max(0f, Energy - dt * _settings.hoverDrain);
+                if (before > 0f && Energy <= 0f) ExhaustedTimer = _settings.exhaustedLockSeconds;
                 float sink = Energy > 0f ? _settings.hoverSink : _settings.hoverSinkEmpty;
                 // through the air it sinks at that speed and no faster; faster climbing than that is left alone
                 float sinking = -sink - air.y;
@@ -128,7 +136,7 @@ namespace Antjam.Moves
 
                 float climb = Mathf.Max(0f, direction.y);
                 Energy -= dt * _settings.energyDrain * (1f + climb * _settings.energyClimbCost);
-                if (Energy <= 0f) { Energy = 0f; _empty = true; }
+                if (Energy <= 0f) { Energy = 0f; _empty = true; ExhaustedTimer = _settings.exhaustedLockSeconds; }
 
                 _beat -= dt;
                 if (_beat <= 0f)
@@ -136,6 +144,7 @@ namespace Antjam.Moves
                     _beat = _settings.thrustBeatSeconds;
                     if (_kiwi.wingRig != null) _kiwi.wingRig.TriggerFlap();
                     FlightAudio.Flap(0.7f);
+                    MovesFx.ThrustPuff(_body.position - direction * 0.5f, -direction);
                 }
             }
             else if (!Hovering)
@@ -143,7 +152,7 @@ namespace Antjam.Moves
                 _beat = 0f;
                 float gain = _settings.energyRecharge;
                 if (wind.y > 1.5f) gain *= _settings.energyUpdraftFactor;   // rising air carries the kiwi: it rests
-                Energy = Mathf.Min(1f, Energy + dt * gain);
+                if (!Exhausted) Energy = Mathf.Min(1f, Energy + dt * gain); // tükenince bir süre hiç dolmaz
             }
         }
     }

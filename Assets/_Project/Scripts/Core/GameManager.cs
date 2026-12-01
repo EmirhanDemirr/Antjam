@@ -239,15 +239,17 @@ namespace Antjam.Core
 
             if (Input.GetKeyDown(KeyCode.Escape)) { Pause(); return; }
 
-            var near = Workbench.Nearest(kiwi.transform.position);
-            if (near != null)
+            // Checkpoint: hub platformuna herhangi bir şekilde değmek yeter (konmasa, çarpıp düşse bile).
+            // İlerleme yüksekliğe göre: sadece mevcut checkpoint'ten yukarıdaki hub sayılır.
+            var reached = Workbench.CheckpointAt(kiwi.transform.position);
+            if (reached != null && reached != Checkpoint
+                && (Checkpoint == null || reached.transform.position.y > Checkpoint.transform.position.y + 1f))
             {
-                if (Checkpoint != near && near.order >= (Checkpoint != null ? Checkpoint.order : -1))
-                {
-                    Checkpoint = near;
-                    if (near != startBench) hud.ShowMessage("Yeni tezgâh bulundu — checkpoint kaydedildi", 3.5f);
-                }
+                Checkpoint = reached;
+                if (reached != startBench) hud.ShowMessage("Yeni tezgâh bulundu — checkpoint kaydedildi", 3.5f);
             }
+
+            var near = Workbench.Nearest(kiwi.transform.position);
             if (near != null && kiwi.CurrentMode == KiwiController.Mode.Ground)
             {
                 hud.HoldProgress = 0f;
