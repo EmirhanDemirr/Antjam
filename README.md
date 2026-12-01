@@ -72,3 +72,9 @@ Değişen ortak dosyalar: `GameManager.cs` (Esc ayarları önce kapatır), `Game
 
 **Takıma not:** Değişen ortak dosyalar: `KiwiController.cs` (`wingRig.SetGroundMotion` çağrısı), `CameraRig.cs`, `MovesHud.cs`, `WingRig.cs`.
 Merge ederken bu dosyalarda çakışma olabilir.
+
+## Çarpışmalarda kamera kesilmesi düzeltmesi (Emir, `dev/emir`)
+
+- `Core/CameraRig.cs`: kiwi bir karede hızının açıklayamayacağı kadar yer değiştirirse (kayadan dışarı itilme vb.) kamera farkı emip
+  `jumpSmoothTime` (0,25 sn) içinde yumuşakça yetişir. `jumpMaxDistance` (12 m) üstü sıçramalar ışınlanma sayılır, doğrudan geçer.
+- `Gameplay/Moves/MovesFx.cs`: `FovPunch` artık FOV'u tek karede değil ~0,08 sn'de açar (bütün çarpma/sonic/falcon efektleri).
