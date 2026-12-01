@@ -18,6 +18,25 @@ namespace Antjam.EditorTools
             Selection.activeObject = Ensure();
         }
 
+        [MenuItem("Tools/Fatih/Hayalet: en iyi koşuyu varsayılan yap")]
+        public static void GhostMakeDefault()
+        {
+            if (!File.Exists(GhostRival.FilePath)) { Debug.LogWarning("[GhostRival] Kayıtlı koşu yok: önce oyunu bir kez bitir. (" + GhostRival.FilePath + ")"); return; }
+            EnsureFolder();
+            string target = Folder + "/" + GhostRival.DefaultResourcesName + ".json";
+            File.Copy(GhostRival.FilePath, target, true);
+            AssetDatabase.ImportAsset(target);
+            var run = GhostRival.Load();
+            Debug.Log("[GhostRival] Varsayılan hayalet yazıldı: " + target + (run != null ? " (" + run.duration.ToString("0") + " sn, " + run.time.Count + " örnek)" : ""));
+        }
+
+        [MenuItem("Tools/Fatih/Hayalet: bu bilgisayardaki kaydı sil")]
+        public static void GhostDeleteLocal()
+        {
+            if (File.Exists(GhostRival.FilePath)) File.Delete(GhostRival.FilePath);
+            Debug.Log("[GhostRival] Yerel kayıt silindi: " + GhostRival.FilePath);
+        }
+
         /// <summary>
         /// The glowing material of the move effects (additive, soft round dot). Made once and kept as an asset so
         /// that its shader is part of a build; the dot texture lives inside the material file (no image file).

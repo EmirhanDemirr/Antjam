@@ -14,14 +14,55 @@ Ayarlar: **Tools > Fatih > Mekanik Ayarları (aç)** (`Assets/_Project/Data/Reso
 | Mekanik | Nasıl yapılır | Ne olur |
 |---|---|---|
 | **Dive** | Shift (kanat kapalı) + burun aşağı | Dalış ne kadar dikse o kadar hızlanır. Ağır kanat daha hızlı dalar. |
-| **Pull-up** | Hızlıyken Shift'i bırak | Oyunun kendi "fırlama"sına ek kısa bir itki, kamera vuruşu; combo'ya sayılır. |
-| **Sonic Burst** | Bağıl hava hızı 40 m/s'yi geçince | Şok halkası, ekran parlaması, an durması, +6 m/s. 26 m içindeki enkaz parçalanır. Yeniden kurulması için hız 26 m/s'nin altına düşmeli. |
+| **Pull-up** | Dalıştan sonra Shift'i bırak | Dalışa başladığın yüksekliğin biraz üstüne çıkmana yetecek enerji geri verilir; kamera vuruşu; combo'ya sayılır. |
+| **Sonic Burst** | Bağıl hava hızı 38 m/s'yi geçince | Şok halkası, ekran parlaması, an durması, +6 m/s. 20 m içindeki enkaz parçalanır (kilitli hedef hariç). Yeniden kurulması için hız 24 m/s'nin altına düşmeli. |
 | **Falcon Strike** | Dalışta (≥ 20 m/s) bir enkaz parçasına vur | Parça dağılır, kanat hasar almaz, aşağı hız yukarı çevrilir (%60 + 5 m/s). Kanat açıkken vurursan eskisi gibi çarparsın. Sonic burst'ten sonra 2,5 sn kanat açıkken de vurulabilir. |
 | **Near Miss** | ≥ 18 m/s ile bir engelin 3,2 m yakınından geç | +1,5 m/s, combo. |
 | **Wind Ring** | Halkanın içinden geç | Halkanın gösterdiği yöne (girdap yönünde ve yukarı) +11 m/s. 9 halka, yükselen hava halkası boyunca sarmal dizilir; oyun açılırken yerleştirilir. |
 | **Combo** | Yukarıdakileri 5 sn içinde zincirle | Her adımda nota yükselir. 2. adımdan itibaren arkadan rüzgâr (adım başına 0,5 m/s², en fazla 8 adım). Sert çarpma, yere inme ya da süre dolunca biter. |
 
 Ekranda: altta hız çubuğu ve sonic işareti, sağda combo sayacı ve süresi, ortada hareketin adı, hızlanınca hız çizgileri.
+
+## Dalış ayarları (oynayış geri bildirimi, 1 Ara 2026)
+
+Fatih'in oynayışından üç şikâyet ve yapılanlar:
+
+**1. Dalışta hedefi kestirmek zordu.** Hedef seçme, **sol tık** ile:
+- Dalışta önündeki enkazlar ekranda soluk köşeli işaretlerle gösterilir.
+- Nişanın üstüne geldiği parça beyaz çerçeve ve "SOL TIK: kilitle" yazısıyla sunulur (havadayken her zaman, dalmadan önce de).
+- **Sol tık** onu kilitler: sarı, atan bir çerçeve ve "HEDEF 32 m". Boşa tıklamak kilidi kaldırır. Kilit, parça yok olana,
+  uzaklaşana ya da arkada kalana kadar sürer.
+- **Tıklamadan kilit olmaz ve oyun uçuşu hiçbir yere çekmez.** (İlk sürüm kendiliğinden kilitleniyordu; oyuncu sonic'e
+  ulaşamadan hedefe çekiliyordu. Yalnızca hız için dalmak artık serbest.)
+- Kilitliyken dalışta uçuş, hedefin varacağı noktaya doğru çekilir (saniyede 45°, son metrelerde 2 katına kadar).
+  `targetAssist`, `targetRange` (75 m), `targetLockAngle` (9°: nişandan en fazla sapma), `strikeHoming`; 0 yapılırsa yalnızca işaretler.
+- Sonic dolumu %60'ın üstündeyken yapılan vuruş patlamayı da tetikler (`sonicOnStrikeCharge`): hedefe eşikten bir an önce
+  varmak cezalandırılmaz.
+- Vuruş payı 1,3 → 2 m. Yandan sürüklenerek giren parça artık çarpma değil vuruş sayılır.
+- Sonic burst'ün şok dalgası kilitli hedefi parçalamaz (önceden dalmakta olduğun hedefi yok ediyor, vuruş hiç olmuyordu).
+  Şok yarıçapı 26 → 20 m.
+
+**2. Sonic'in son %10'u yavaş doluyordu.** Eşiğe yaklaştıkça dalış ivmesi artar (`diveChargeBoost`), dalış 30°'den
+itibaren tam ivme alır (önceden 53°), eşik 40 → 38 m/s.
+
+**3. Dalıştan sonra başladığın yerin biraz üstüne çıkabilmek.** Dalışın başladığı yükseklik hatırlanır; Shift bırakılınca
+kiwi'ye, o yüksekliğin biraz üstüne (4 m + alçalınan mesafenin %10'u) hâlâ uçar hızda varmasına yetecek enerji geri verilir.
+İtkinin bir kısmı uçuş yönünde (oyuncu burnu kaldırarak yüksekliğe çevirir), bir kısmı doğrudan yukarıdır. 10 sn içinde
+kullanılmalı; yeniden dalınca yeni dalış sayılır. En az 10 m alçalan dalışlarda geçerli. `zoom*` ayarları.
+
+Ölçüm (otopilot, fare modu, nişan 65° aşağı; halkalar ve enkaz kapalı):
+
+| Şablon | Sonic burst | Son %10 | Alçalma | Çıkışta tepe noktası (başlangıca göre) |
+|---|---|---|---|---|
+| Dengeli | 2,5 sn | 0,22 sn | 30 m | +8 m |
+| Süzülücü | 3,0 sn | 0,18 sn | 34 m | +8 m |
+| Geniş | 2,7 sn | 0,18 sn | 31 m | +4 m |
+| Zırhlı | 2,3 sn | 0,22 sn | 29 m | +10 m |
+
+Hedefleme (otopilot, enkazın 55 m üstünden ve 14 m yanından, nişan parçanın üstünde tutularak):
+tık yokken 5 dalışta 0 kilit, 0 vuruş, 5 sonic burst (şok dalgası parçayı dağıtır); bir tıkla 8 dalışta 8 kilit, 6 vuruş,
+8 sonic burst (altısında önce patlama, sonra vuruş). Vuruşun patlamayı tetiklemesi bu testte denenmedi: her dalışta
+patlama vuruştan önce gelmişti.
 
 ## Kontroller: fareyle nişan (F2 ile klavyeye geçilir)
 
@@ -31,14 +72,15 @@ Kanat tasarımı hâlâ belirleyici: çevik kanat nişana hızlı döner, ağır
 | Tuş | İşlev |
 |---|---|
 | Fare | Nişan (ekrandaki köşeli işaret). Küçük nokta kiwi'nin gerçekte gittiği yönü gösterir |
-| **W** (ya da sol tık) | **İtki:** kanat çırparak nişana doğru hızlan, yukarı da aşağı da. Enerji harcar |
+| **W** | **İtki:** kanat çırparak nişana doğru hızlan, yukarı da aşağı da. Enerji harcar |
+| **Sol tık** | Nişanın üstündeki enkaza kilitlen (boşa tıklarsan kilit kalkar) |
 | **S** (ya da sağ tık) | **Fren / süzülme:** kanatları aç, bir anda yavaşla, sonra çok yavaş batarak süzül |
 | Shift | Kanatları kapat, dal |
 | Space | Tek kanat çırpışı (oyunun kendi üç hakkı) |
 | A / D | Nişanın üstüne ek yatış (isteğe bağlı) |
 | **F2** | Fareyle nişan ↔ klavyeyle uçuş. Seçim hatırlanır |
 
-Klavye modunda (F2) W/S eskisi gibi burun kontrolüdür; itki sol tık, fren sağ tıktır.
+Klavye modunda (F2) W/S eskisi gibi burun kontrolüdür; itki **Q**, fren sağ tıktır. Sol tık iki modda da hedef kilitler.
 
 ### İtki ve enerji
 
@@ -79,6 +121,59 @@ uçuş çalışmaya devam eder. Kalıcı çözüm `CameraRig`'e küçük bir "d�
 Aynı noktadan 5 sn'lik karşılaştırma, klavye eller serbest / fare ufka nişanlı: yükselen hava halkasında +17,5 m / +17,3 m;
 çukurun karşısına geçerken +2,6 m / +10,2 m (tutunma kaybı olan kare sayısı 539 / 19).
 Gerçek fareyle denenmedi: testte nişan koddan verildi.
+
+## Skor, madalya ve öğretici
+
+**Skor** (sağ üstte): her hareket puan verir ve puan o anki **combo adımıyla çarpılır** (en fazla x10).
+Bu, zincirlemenin nedenidir.
+
+| Hareket | Puan |
+|---|---|
+| Near miss, pull-up | 100 |
+| Şok dalgasının parçaladığı her enkaz | 150 |
+| Rüzgâr halkası | 200 |
+| Falcon strike | 300 |
+| Sonic burst | 500 |
+| Kazanılan her metre yükseklik | 10 (çarpansız, her metre bir kez) |
+| Bitişte süre | 6 dakikanın altındaki her saniye için 20 |
+
+**Bitiş ekranı:** oyunun kendi "YOU ESCAPED THE VORTEX." ekranının altına toplam puan, madalya, döküm
+(en iyi combo, sonic burst, strike, halka, near miss, en yüksek hız) ve sonraki madalyanın eşiği yazılır.
+Madalyalar: bronz 4.000, gümüş 10.000, altın 20.000. **Bu eşikler tahmindir, oynanarak ayarlanmalı.**
+En iyi skor bilgisayarda saklanır.
+
+**Öğretici:** kanatla ilk havalanışta başlar, dokuz adımdır; her adım ne yapılacağını söyler ve oyuncu yapınca
+(ya da bir süre geçince) sonrakine geçer: nişan al, W ile çırp, S ile süzül, **95 m'ye yüksel**, Shift ile dal,
+sonic burst, Shift'i bırak, enkaza vur, halkadan geç / combo yap. **Tab** ile geçilir.
+Her yeni adımda zaman 1,6 saniyeliğine 0,35'e yavaşlar (uçarken yazıyı okuyabilmek için; `tutorialSlowMo`).
+Dalış adımı, altında yeterli boşluk olsun diye yükselme adımından sonra gelir.
+
+Giriş düşüşü (kanatsız) öğreticiye çevrilmedi: orada oyuncunun kontrolü yok ve sahne oyun akışının (`GameManager`) içinde. Her oyun açılışında bir kez gösterilir
+(aynı bilgisayarda sıradaki oyuncu da görsün diye kalıcı olarak kapanmaz). Klavye modunda metinler ona göre değişir.
+
+Anahtarlar: `scoreEnabled`, `tutorialEnabled`. Puanlar ve eşikler `KiwiMovesSettings` > Skor altında.
+
+Denenen (otopilot): adımların hepsi ilgili hareketle ilerledi; yavaş çekim ilk saniyede 0,35, 2,6. saniyede 1,00;
+56 m'deyken "yüksel (56 / 95 m)", 130 m'de dalış adımı; puanlar çarpanla eklendi (ör. strike +1.800, x6);
+bitiş özeti oyunun kararma katmanının üstünde çizildi. Gerçek bir oyuncuyla denenmedi.
+
+## Ghost rival ("PLAYER 1")
+
+Ağ yok; en hızlı koşunun kaydı sonraki koşuda yanında uçar.
+
+- Her koşu oynanırken kaydedilir (saniyede 10 kez konum, yön, kanat kapalı mı; ayrıca kanat tasarımı).
+- Çıkışa ulaşan koşu, saklı olandan **daha hızlıysa** onun yerine geçer (oyuncunun veri klasöründe `ghost_best.json`;
+  8 saniyelik deneme kaydı 12 KB tuttu).
+- Sonraki koşuda kayıt aynı saat üzerinden oynatılır: üstünde **PLAYER 1** etiketi olan, kendi kanadını taşıyan
+  ikinci bir kiwi. Sağ üstte kaç metre yukarıda ya da aşağıda olduğu yazar; bitiş özetinde geçilip geçilmediği.
+- Yalnızca görüntüdür: çarpışmaz, oyunu etkilemez. Finaldeki "PLAYER 1" şakasının oyun boyunca hazırlığı olur.
+- **Jüri bilgisayarında ilk koşuda rakip olsun diye:** bir kez oyunu bitir, sonra editörde
+  **Tools > Fatih > Hayalet: en iyi koşuyu varsayılan yap**. Kayıt `Data/Resources/GhostDefault.json` olarak projeye girer
+  ve kayıt olmayan her bilgisayarda o oynatılır. (Bu dosya henüz yok: gerçek bir koşu gerekiyor.)
+  Yerel kaydı silmek için: **Tools > Fatih > Hayalet: bu bilgisayardaki kaydı sil**.
+
+Anahtar: `ghostEnabled`. Denenen (otopilot): bir oturumda kayıt ve saklama, sonraki oturumda yükleme ve oynatma,
+kanatlı görsel ve etiket (ekran görüntüsüyle), kayıt bitince hayaletin kaybolması. Baştan sona gerçek bir koşuyla denenmedi.
 
 ## Görsel his (hepsi kodla üretilir, hazır asset yok)
 

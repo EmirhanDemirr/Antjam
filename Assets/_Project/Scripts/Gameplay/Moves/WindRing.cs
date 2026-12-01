@@ -27,12 +27,14 @@ namespace Antjam.Moves
             if (field == null || GameObject.Find("[Moves] WindRings") != null) return;
             var root = new GameObject("[Moves] WindRings");
             Count = 0;
-            int n = Mathf.Max(1, settings.ringCount);
+            // the heights and the number are given for a pit 220 m deep and follow the pit if it is made deeper
+            float tall = Mathf.Max(0.25f, field.pitHeight / 220f);
+            int n = Mathf.Max(1, Mathf.RoundToInt(settings.ringCount * tall));
             float radius = field.coreRadius * field.updraftRingFactor;
             for (int i = 0; i < n; i++)
             {
                 float k = n == 1 ? 0.5f : i / (float)(n - 1);
-                float height = Mathf.Lerp(settings.ringFirstHeight, settings.ringLastHeight, k);
+                float height = Mathf.Lerp(settings.ringFirstHeight, settings.ringLastHeight, k) * tall;
                 float angle = i * 2.2f;   // a little over a third of a turn each: no two rings stacked
                 Vector3 radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 Vector3 tangent = Vector3.Cross(Vector3.up, radial) * field.spinDirection;

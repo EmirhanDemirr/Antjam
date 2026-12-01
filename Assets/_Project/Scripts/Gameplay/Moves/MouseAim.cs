@@ -34,6 +34,8 @@ namespace Antjam.Moves
             set { s_enabled = value; s_loaded = true; PlayerPrefs.SetInt(Pref, value ? 1 : 0); }
         }
         static bool s_enabled, s_loaded;
+        /// <summary>For tests: act as if Shift were held.</summary>
+        public static bool ForceTuck;
 
         public static MouseAim Instance { get; private set; }
         /// <summary>True while the mouse is steering (in the air, in play, with wings).</summary>
@@ -57,7 +59,7 @@ namespace Antjam.Moves
         float _helpAt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; s_loaded = false; }
+        static void ResetStatics() { Instance = null; s_loaded = false; ForceTuck = false; }
 
         void Awake()
         {
@@ -115,7 +117,7 @@ namespace Antjam.Moves
             {
                 _helpAt = 0f;
                 var hud = FindAnyObjectByType<GameHUD>();
-                if (hud != null) hud.ShowMessage("Fare: nişan al  ·  W: çırp, nişana doğru hızlan (enerji)  ·  S: fren / süzül\nShift: kanatları kapat, dal  ·  bırak: fırla  ·  Space: tek çırpış  ·  F2: klavye modu", 10f);
+                if (hud != null) hud.ShowMessage("Fare: nişan al  ·  W: çırp, nişana doğru hızlan (enerji)  ·  S: fren / süzül  ·  Sol tık: hedef kilitle\nShift: kanatları kapat, dal  ·  bırak: fırla  ·  Space: tek çırpış  ·  F2: klavye modu", 10f);
             }
 
             // the mouse moves the aim (same axes and sensitivity as the rig's free look)
@@ -130,7 +132,7 @@ namespace Antjam.Moves
 
             // keys on top of it
             float keyRoll = Axis(KeyCode.D, KeyCode.A, KeyCode.RightArrow, KeyCode.LeftArrow);
-            bool tuck = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool tuck = ForceTuck || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.Space)) _kiwi.ExternalFlap();
 
             // bank towards the aim's heading; the bank is what turns the kiwi
