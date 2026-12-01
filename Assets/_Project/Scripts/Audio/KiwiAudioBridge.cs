@@ -86,6 +86,8 @@ namespace Antjam.Audio
             kiwi.WingsBrokeEvent += OnWingsBroke;
             kiwi.UnfoldPopped += OnUnfoldPopped;
             kiwi.WallJumped += OnWallJumped;
+            kiwi.Stunned += OnStunned;
+            kiwi.Boosted += OnBoosted;
 
             // one wind is enough: the prototype's placeholder gives way to the full system
             foreach (var old in FindObjectsByType<WindAudio>(FindObjectsInactive.Include))
@@ -100,6 +102,19 @@ namespace Antjam.Audio
         void OnSplashed() { FlightAudio.Splash(Mathf.InverseLerp(3f, 25f, _kiwi != null ? _kiwi.Velocity.magnitude : 10f)); }
         void OnWingsBroke() { FlightAudio.WingBreak(); }
         void OnUnfoldPopped() { FlightAudio.PullUp(Mathf.InverseLerp(10f, 45f, _kiwi != null ? _kiwi.Airspeed : 20f) * 0.7f + 0.3f); FlightAudio.Play(Sfx.WingOpen); }
+        // knocked silly by a slow hit on a rock: the thud, and the kiwi's own complaint if there is a recording
+        void OnStunned(float seconds)
+        {
+            FlightAudio.Impact(9f, _kiwi != null ? _kiwi.transform.position : Vector3.zero);
+            FlightAudio.Play(Sfx.KiwiScared);
+        }
+
+        // Space in the water throws the kiwi forward: a small splash (flaps and jumps are heard elsewhere)
+        void OnBoosted(Vector3 direction, float power)
+        {
+            if (_kiwi != null && _kiwi.CurrentMode == KiwiController.Mode.Water) FlightAudio.Splash(0.35f);
+        }
+
         void OnWallJumped() { FlightAudio.Land(0.5f); FlightAudio.Flap(0.8f); FlapCount++; }
 
         void FixedUpdate()
@@ -241,6 +256,8 @@ namespace Antjam.Audio
             _kiwi.WingsBrokeEvent -= OnWingsBroke;
             _kiwi.UnfoldPopped -= OnUnfoldPopped;
             _kiwi.WallJumped -= OnWallJumped;
+            _kiwi.Stunned -= OnStunned;
+            _kiwi.Boosted -= OnBoosted;
         }
     }
 }
