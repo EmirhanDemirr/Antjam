@@ -65,6 +65,18 @@ namespace Antjam.Moves
         public float ringBoost = 11f, ringRedirect = 0.5f;
         public float ringCooldown = 3f;
 
+        [Header("Fareyle nişan (F2 ile oyunda değişir)")]
+        [Tooltip("İlk açılışta fareyle nişan açık mı. Oyuncu F2 ile değiştirir, seçimi hatırlanır.")]
+        public bool mouseAimDefault = true;
+        [Tooltip("Nişan ile burun arasındaki açı bu kadar olunca tam yatış / tam burun hareketi verilir (derece).")]
+        public float aimFullBankAngle = 30f, aimFullPitchAngle = 12f;
+        [Tooltip("Açık: burun, kanadın tutunmayı kaybedeceği kadar yukarı çekilmez.")]
+        public bool aimStallAssist = true;
+        [Tooltip("Burnun sertçe yukarı çekilebilmesi için gereken hız, kanadın en iyi süzülme hızının katı olarak: bu katta başlar, ikincisinde tamdır.")]
+        public float aimPullFromSpeed = 1.0f, aimPullFullSpeed = 1.6f;
+        [Tooltip("Nişan, uçuş yönünün en fazla bu kadar yanına götürülebilir (derece).")]
+        public float aimMaxLead = 110f;
+
         [Header("His")]
         public bool hitStop = true;
         public bool speedLines = true;

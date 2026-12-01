@@ -23,6 +23,36 @@ Ayarlar: **Tools > Fatih > Mekanik Ayarları (aç)** (`Assets/_Project/Data/Reso
 
 Ekranda: altta hız çubuğu ve sonic işareti, sağda combo sayacı ve süresi, ortada hareketin adı, hızlanınca hız çizgileri.
 
+## Kontroller: fareyle nişan (F2 ile klavyeye geçilir)
+
+Havadayken fare **nereye gitmek istediğini** gösterir; kiwi oraya kendi dönüş hızıyla yatıp yönelir.
+Kanat tasarımı hâlâ belirleyici: çevik kanat nişana hızlı döner, ağır kanat yavaş.
+
+| Tuş | İşlev |
+|---|---|
+| Fare | Nişan (ekrandaki köşeli işaret). Küçük nokta kiwi'nin gerçekte gittiği yönü gösterir |
+| Shift | Kanatları kapat, dal |
+| Space | Kanat çırp |
+| A / D, W / S | Nişanın üstüne ek yatış / burun (isteğe bağlı) |
+| **F2** | Fareyle nişan ↔ klavyeyle uçuş. Seçim hatırlanır |
+
+- Yerde, suda ve duvar koşusunda kontroller eskisi gibi (klavye); fareyle nişan yalnızca havada devreye girer.
+- **Tutunma yardımı:** burun, kanadın tutunmayı kaybedeceği kadar yukarı çekilmez. Hızın varken sert çekebilirsin,
+  yavaşken burun süzülme açısında tutulur: tırmanmak için hız harcaman gerekir. `aimStallAssist` ile kapatılır.
+- İlk açılıştaki varsayılan: `KiwiMovesSettings` > `mouseAimDefault` (şu an açık).
+
+**Nasıl bağlı (Emirhan için):** `KiwiController`'ı kendi dış girdi kapısından sürüyor (`UseExternalInput`,
+`ExternalMove`, `ExternalTuck`, `ExternalFlap`), dosyası değişmedi. Kamera hâlâ `CameraRig`; bakışın nişanda kalması
+için `CameraRig`'in dört **private** alanını adıyla yazıyor: `airYawOffset`, `airPitchOffset`, `smoothFwd` (okur),
+`lastMouseTime`. Bu alanların adı değişirse fareyle nişan kendini kapatır, konsola bir kez uyarı yazar ve klavyeyle
+uçuş çalışmaya devam eder. Kalıcı çözüm `CameraRig`'e küçük bir "dışarıdan nişan" kapısı eklemek olur.
+
+Ölçüm (otopilot, Dengeli kanat): 70 derecelik dönüş 1,4 sn; dönüş boyunca kameranın baktığı yön nişandan en fazla
+5 derece ayrıldı; 45 derece yukarı nişanda tutunma kaybı olmadı (en yüksek hücum açısı 9,6, eşik 16).
+Aynı noktadan 5 sn'lik karşılaştırma, klavye eller serbest / fare ufka nişanlı: yükselen hava halkasında +17,5 m / +17,3 m;
+çukurun karşısına geçerken +2,6 m / +10,2 m (tutunma kaybı olan kare sayısı 539 / 19).
+Gerçek fareyle denenmedi: testte nişan koddan verildi.
+
 ## Ölçümler (otopilot, 1 Ara 2026, editörde)
 
 Kapalı kanatla dik dalış, saniye saniye bağıl hava hızı (m/s):
