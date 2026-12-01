@@ -150,7 +150,7 @@ namespace Antjam.Audio
             // take-off and landing
             if (mode != _lastMode)
             {
-                if (_lastMode == KiwiController.Mode.Ground && mode == KiwiController.Mode.Air && velocity.y > 2f && kiwi.HasWings) { FlightAudio.Flap(0.85f); FlapCount++; }
+                if (_lastMode == KiwiController.Mode.Ground && mode == KiwiController.Mode.Air && velocity.y > 2f && kiwi.HasWings) { FlightAudio.Flap(0.85f); FlightAudio.Dash(1f); FlapCount++; }
                 if (_lastMode == KiwiController.Mode.Air && mode == KiwiController.Mode.Ground) { FlightAudio.Land(Mathf.InverseLerp(1f, 12f, -_lastVerticalSpeed)); LandCount++; }
                 _lastMode = mode;
             }

@@ -164,7 +164,7 @@ namespace Antjam.UI
                     kiwi.position = new Vector3(Mathf.Sin(t * 0.7f) * 0.04f, Mathf.Sin(t * 1.1f) * 0.06f, 0f);
                 }
                 FollowCursor();
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) Play();
+                if (!SettingsMenu.IsOpen && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space))) Play();
             }
         }
 
@@ -172,7 +172,7 @@ namespace Antjam.UI
         [Tooltip("İmleç kafanın solundayken gaga ucu imlece döner; sağa geçince bırakır")]
         public bool beakFollowsCursor = true;
         [Tooltip("Takibin çalıştığı ekran bölgesi (1920x1080 referans; varsayılan: üç buton)")]
-        public Rect lookArea = new Rect(96f, 470f, 420f, 246f);
+        public Rect lookArea = new Rect(96f, 470f, 420f, 330f);
         [Tooltip("Kafanın en fazla dönüşü (derece). Büyütünce deri bozulabilir.")]
         [Range(5f, 40f)] public float lookMaxAngle = 22f;
         [Tooltip("Hedef noktanın kamera-kiwi arasındaki yeri (0 = kamera, 1 = kiwi derinliği). Küçüldükçe ekrana daha çok bakar.")]
@@ -328,6 +328,7 @@ namespace Antjam.UI
         void OnGUI()
         {
             UIKit.Begin();
+            if (Application.isPlaying && SettingsMenu.Draw()) return; // Emir'in ayarlar ekranı açıksa menü çizilmez
             if (uiAlpha > 0.01f)
             {
                 var old = GUI.color;
@@ -347,7 +348,8 @@ namespace Antjam.UI
                 float y = 470f;
                 if (GUI.Button(new Rect(96, y, 420, 78), "OYNA", UIKit.Button)) Play();
                 if (GUI.Button(new Rect(96, y + 96, 420, 66), showHowTo ? "NASIL OYNANIR  (kapat)" : "NASIL OYNANIR", UIKit.Button)) showHowTo = !showHowTo;
-                if (GUI.Button(new Rect(96, y + 180, 420, 66), "ÇIKIŞ", UIKit.Button)) Application.Quit();
+                if (GUI.Button(new Rect(96, y + 180, 420, 66), "AYARLAR", UIKit.Button) && Application.isPlaying) { showHowTo = false; SettingsMenu.Open(); }
+                if (GUI.Button(new Rect(96, y + 264, 420, 66), "ÇIKIŞ", UIKit.Button)) Application.Quit();
                 GUI.enabled = true;
 
                 GUI.Label(new Rect(96, UIKit.RefH - 70, 520, 40), "Enter / Space: Oyna", UIKit.Small);

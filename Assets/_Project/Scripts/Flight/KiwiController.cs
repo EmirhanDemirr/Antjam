@@ -349,7 +349,14 @@ namespace Antjam.Flight
                 Tuck = Mathf.MoveTowards(Tuck, 0f, Time.deltaTime * unfoldSpeed);
             }
 
-            if (wingRig != null) wingRig.UpdatePose(Tuck, CurrentMode == Mode.Air ? Turbulence : 0f, Time.deltaTime);
+            if (wingRig != null)
+            {
+                // Yerde/suda kanatlar toplanıp adımlarla hafifçe oynar (Emir)
+                bool surface = CurrentMode == Mode.Ground || CurrentMode == Mode.Water; // tezgâhta (Frozen) önizleme için açık kalır
+                float hsW = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z).magnitude;
+                wingRig.SetGroundMotion(surface, hsW / 6f, Mathf.Lerp(8f, 22f, Mathf.Clamp01(hsW / wallRunMaxSpeed)));
+                wingRig.UpdatePose(Tuck, CurrentMode == Mode.Air ? Turbulence : 0f, Time.deltaTime);
+            }
             // Kanat kapalıyken gövde de toplanır: daha küçük ve aerodinamik
             float bodyTuck = CurrentMode == Mode.WallRun ? 0f : Tuck;
             if (visualRoot != null)

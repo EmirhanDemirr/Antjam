@@ -12,4 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6c95d0b8591f747eb8ec49cbab3db82d, type: 3}
   m_Name: GameAudioLibrary
   m_EditorClassIdentifier: GameAudio.Runtime::GameAudioToolkit.AudioEventLibrary
-  entries: []
+  entries:
+  - id: pull_up
+    audioEvent: {fileID: 11400000, guid: 0ff68bf764cfe4fbfadc30879dde82d3, type: 2}
+  - id: sonic_sub
+    audioEvent: {fileID: 11400000, guid: daef2d3bf74444747917d8067813e2ae, type: 2}
+  - id: wing_dash
+    audioEvent: {fileID: 11400000, guid: 656c0e1778ed5457fa5aed06ec686ad4, type: 2}

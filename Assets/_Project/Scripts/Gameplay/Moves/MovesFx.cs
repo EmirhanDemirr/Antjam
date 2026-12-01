@@ -99,9 +99,25 @@ namespace Antjam.Moves
         /// <summary>Kicks the camera's field of view open; the camera rig eases it back by itself.</summary>
         public static void FovPunch(float degrees)
         {
-            var camera = Camera.main;
-            if (camera == null) return;
-            camera.fieldOfView = Mathf.Min(112f, camera.fieldOfView + degrees);
+            if (Camera.main == null) return;
+            // (Emir) tek karede açılmak yerine ~0,08 sn'de açılır: çarpışmalarda görüntü kesilmiş gibi zıplamasın
+            Runner.StartCoroutine(Runner.FovPunchRoutine(degrees));
+        }
+
+        IEnumerator FovPunchRoutine(float degrees)
+        {
+            const float rise = 0.08f;
+            float t = 0f, given = 0f;
+            while (t < rise)
+            {
+                t += Time.unscaledDeltaTime;
+                var camera = Camera.main;
+                if (camera == null) yield break;
+                float add = degrees * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / rise)) - given;
+                given += add;
+                camera.fieldOfView = Mathf.Min(112f, camera.fieldOfView + add);
+                yield return null;
+            }
         }
 
         const float HitStopScale = 0.05f;

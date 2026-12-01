@@ -38,3 +38,43 @@ Assets/
 ```
 
 Çalışma kuralları için: **[docs/WORKFLOW.md](docs/WORKFLOW.md)**
+
+## Ayarlar ekranı (Emir, `dev/emir`)
+
+Ana menüde **AYARLAR** butonu, oyun içinde **Esc → Ayarlar**. Ayarlar açıkken Esc önce ayarları kapatır.
+
+| Bölüm | Ayarlar |
+|---|---|
+| Ses | Ana ses, müzik, efektler, rüzgâr |
+| Fare | Hassasiyet (0,5–8, varsayılan 3), Y eksenini ters çevir, fareyle nişan (F2 ile aynı ayar) |
+
+Şimdilik bilerek basit tutuldu (ses + fare); görüntü ayarları sonra eklenebilir.
+
+Değerler `PlayerPrefs`'te (`antjam.settings.*`) saklanır ve her sahne açılışında kendiliğinden uygulanır; sahneye bir şey eklemek gerekmez.
+Kod: `Assets/_Project/Scripts/UI/SettingsMenu.cs` (statik, IMGUI). Çizmek için `UIKit.Begin()` sonrası `SettingsMenu.Draw()`, açmak için `SettingsMenu.Open()`.
+
+**Takıma not:** Ses sisteminize yeni bir kanal eklerseniz `SettingsMenu.Apply()` içine bağlayın.
+Değişen ortak dosyalar: `GameManager.cs` (Esc ayarları önce kapatır), `GameHUD.cs` (duraklatmada Ayarlar butonu),
+`MainMenu.cs` (Ayarlar butonu), `WindAudio.cs` (`volumeScale` çarpanı). Merge ederken bu dosyalarda çakışma olabilir.
+
+## Hub'a otomatik konma, kamera geçişi, yerde kanat animasyonu (Emir, `dev/emir`)
+
+- **Hub'a otomatik konma** (`Level/HubAutoLand.cs`, kiwiye kendiliğinden eklenir): kanatlı kiwi daha önce konmadığı bir hub'ın
+  checkpoint alanına (yatayda `checkpointRadius`, platformun 1 m altı – `checkpointAbove` üstü) girince kontrol 0,7–1,8 sn alınır,
+  kiwi o anki hızından başlayan yumuşak bir eğriyle tezgâhın önüne konar. Bu sırada rüzgâr etkilemez (Scripted mod).
+  Konulan / üstünde yürünen hub tekrar tetiklemez; R veya tezgâh ekranı konuşu iptal eder.
+- **Kamera geçişi** (`Core/CameraRig.cs`): hava ↔ yer kamerası arasında `modeBlendTime` (0,7 sn) süren yumuşak geçiş; Scripted mod
+  havadaki kamerayla izlenir. Respawn ve tezgâh dönüşünde geçiş yok (doğrudan kiwinin arkası). 0 = eski anlık geçiş.
+- **Yerde kanat animasyonu** (`Wings/WingRig.cs`, "Yerde / yürürken" ayarları): yerde/suda kanatlar hafif toplanıp sarkar, adımlarla
+  inip kalkar, dururken nefes alır gibi oynar. Sadece `rightPivot` / `leftPivot`'u döndürür; **yeni kiwi modelinde bu iki pivot
+  omuzlara konduğu sürece aynen çalışır**. `groundAnimation` kapatılınca eski davranış.
+- **Enerji (stamina) çubuğu** (`Gameplay/Moves/MovesHud.cs`): kanat takılıyken yerde de görünür, daha kalın ve alt kenardan yukarıda.
+
+**Takıma not:** Değişen ortak dosyalar: `KiwiController.cs` (`wingRig.SetGroundMotion` çağrısı), `CameraRig.cs`, `MovesHud.cs`, `WingRig.cs`.
+Merge ederken bu dosyalarda çakışma olabilir.
+
+## Çarpışmalarda kamera kesilmesi düzeltmesi (Emir, `dev/emir`)
+
+- `Core/CameraRig.cs`: kiwi bir karede hızının açıklayamayacağı kadar yer değiştirirse (kayadan dışarı itilme vb.) kamera farkı emip
+  `jumpSmoothTime` (0,25 sn) içinde yumuşakça yetişir. `jumpMaxDistance` (12 m) üstü sıçramalar ışınlanma sayılır, doğrudan geçer.
+- `Gameplay/Moves/MovesFx.cs`: `FovPunch` artık FOV'u tek karede değil ~0,08 sn'de açar (bütün çarpma/sonic/falcon efektleri).

@@ -21,6 +21,24 @@ namespace Antjam.Wings
         [Tooltip("İnşa sırasında kanadın hafif titremesi (derece)")]
         public float buildWobble = 8f;
 
+        [Header("Yerde / yürürken (Emir)")]
+        [Tooltip("Kapalıysa kanatlar yerde de havadaki gibi açık durur (eski davranış)")]
+        public bool groundAnimation = true;
+        [Tooltip("Yerde kanatların geriye toplanması (derece)")]
+        public float groundFold = 32f;
+        [Tooltip("Yerde kanatların aşağı sarkması (derece)")]
+        public float groundDroop = 14f;
+        [Tooltip("Yerde kanat açıklığı (1 = tam)")]
+        [Range(0.4f, 1f)] public float groundSpan = 0.85f;
+        [Tooltip("Adımlarla kanatların inip kalkması (derece)")]
+        public float walkBob = 7f;
+        [Tooltip("Adımlarla kanatların öne-arkaya salınması (derece)")]
+        public float walkSway = 4f;
+        [Tooltip("Dururken nefes alır gibi hafif hareket (derece) ve hızı (Hz)")]
+        public float idleBreath = 2.5f, idleBreathRate = 0.45f;
+
+        float groundTarget, groundW, runTarget, runW, walkCadence = 10f, walkPhase;
+
         MeshFilter rightMf, leftMf;
         MeshRenderer rightMr, leftMr;
         Material instMat;
@@ -146,9 +164,35 @@ namespace Antjam.Wings
 
         /// <param name="tuck01">Shift ile kanat katlama</param>
         /// <param name="turbulence">0..1 titreşim</param>
+        /// <summary>
+        /// Yerdeki hareketi bildirir (her kare, UpdatePose'dan önce). Modelden bağımsızdır: sadece kanat pivotlarını oynatır.
+        /// </summary>
+        /// <param name="onGround">Yerde ya da suda (kanatlar toplansın)</param>
+        /// <param name="run01">Yürüme/koşma hızı 0..1</param>
+        /// <param name="cadence">Adım hızı (rad/sn); gövde animasyonuyla aynı ritim</param>
+        public void SetGroundMotion(bool onGround, float run01, float cadence)
+        {
+            groundTarget = onGround && groundAnimation ? 1f : 0f;
+            runTarget = Mathf.Clamp01(run01);
+            walkCadence = cadence;
+        }
+
         public void UpdatePose(float tuck01, float turbulence, float deltaTime)
         {
             if (rightPivot == null || leftPivot == null) return;
+
+            // Yerde: kanatlar hafif toplanıp sarkar, adımlarla inip kalkar, dururken nefes alır gibi oynar
+            groundW = Mathf.MoveTowards(groundW, groundTarget, deltaTime * 3f);
+            runW = Mathf.Lerp(runW, runTarget * groundTarget, 1f - Mathf.Exp(-6f * deltaTime));
+            walkPhase += deltaTime * walkCadence * runW;
+            float g = Mathf.SmoothStep(0f, 1f, groundW);
+            float breath = Mathf.Sin(Time.time * idleBreathRate * Mathf.PI * 2f) * idleBreath * (1f - runW);
+            float bobR = Mathf.Sin(walkPhase) * walkBob * runW;
+            float bobL = Mathf.Sin(walkPhase + 0.5f) * walkBob * runW; // hafif gecikme: daha canlı
+            float sway = Mathf.Cos(walkPhase) * walkSway * runW;
+            float groundZR = g * (-groundDroop + bobR + breath);
+            float groundZL = g * (-groundDroop + bobL + breath);
+            float groundY = g * (groundFold + sway);
 
             Vector2 buildWob = TickBuild(deltaTime);
             float flap = 0f;
@@ -165,13 +209,14 @@ namespace Antjam.Wings
             float fold = tuck01 * 82f;
             float flapMul = 1f - tuck01;
 
-            float rz = (dihedral + flap + flutterR + buildWob.x) * flapMul - tuck01 * 18f;
-            float lz = (dihedral + flap + flutterL + buildWob.y) * flapMul - tuck01 * 18f;
+            float rz = (dihedral + flap + flutterR + buildWob.x + groundZR) * flapMul - tuck01 * 18f;
+            float lz = (dihedral + flap + flutterL + buildWob.y + groundZL) * flapMul - tuck01 * 18f;
             if (broken) lz = -55f + flutterL * 2f;
+            fold += groundY * flapMul;
 
             rightPivot.localRotation = Quaternion.Euler(0f, fold, rz);
             leftPivot.localRotation = Quaternion.Euler(0f, -fold, -lz);
-            float span = Mathf.Lerp(1f, 0.45f, tuck01);
+            float span = Mathf.Lerp(1f, 0.45f, tuck01) * Mathf.Lerp(1f, groundSpan, g);
             rightPivot.localScale = new Vector3(span, 1f, 1f);
             leftPivot.localScale = new Vector3(span, 1f, 1f);
         }
