@@ -36,6 +36,10 @@ namespace Antjam.Core
         [Header("Sarsıntı")]
         public float turbulenceShake = 0.07f;
 
+        [Header("Geçiş (Emir)")]
+        [Tooltip("Hava ↔ yer kamerası arasında yumuşak geçiş süresi (sn); 0 = anlık")]
+        public float modeBlendTime = 0.7f;
+
         public Mode CurrentMode { get; private set; } = Mode.Follow;
 
         Camera cam;
@@ -43,6 +47,11 @@ namespace Antjam.Core
         float smoothRoll, shake, designerAngle, introAngle;
         float orbitYaw, orbitPitch, airYawOffset, airPitchOffset, lastMouseTime;
         bool wasAir, orbitInitialized;
+        // Hava/yer geçiş harmanı: eski kamera kiwiye göre konumuyla tutulur, kiwi hareket etse de geride kalmaz
+        float blendT = 1f;
+        Vector3 blendFromOffset, lastOffset;
+        Quaternion blendFromRot, lastRot;
+        bool hasLast;
         const int Mask = ~(1 << 2);
 
         /// <summary>Fare sadece imleç kilitliyken kamerayı döndürür (UI tıklamaları kamerayı oynatmasın).</summary>
@@ -78,6 +87,7 @@ namespace Antjam.Core
                 orbitPitch = groundPitch;
                 orbitInitialized = true;
                 wasAir = target.CurrentMode == KiwiController.Mode.Air;
+                blendT = 1f; hasLast = false; // respawn/tezgâh dönüşü: harmanlama yok
             }
             if (m == Mode.Intro) introAngle = 30f;
         }
@@ -95,8 +105,16 @@ namespace Antjam.Core
             {
                 case Mode.Follow:
                 {
-                    bool air = target.CurrentMode == KiwiController.Mode.Air || target.CurrentMode == KiwiController.Mode.WallRun;
+                    // Scripted (ör. hub'a otomatik konuş) havadaki kamerayla izlenir
+                    bool air = target.CurrentMode == KiwiController.Mode.Air || target.CurrentMode == KiwiController.Mode.WallRun
+                               || target.CurrentMode == KiwiController.Mode.Scripted;
                     Vector2 mouse = ReadMouse();
+                    if (air != wasAir && hasLast && modeBlendTime > 0f)
+                    {
+                        blendT = 0f;
+                        blendFromOffset = lastOffset;
+                        blendFromRot = lastRot;
+                    }
 
                     if (air)
                     {
@@ -148,6 +166,16 @@ namespace Antjam.Core
                         transform.rotation = Quaternion.LookRotation(pivot - transform.position);
                         smoothFwd = FlatForward();
                     }
+                    if (blendT < 1f)
+                    {
+                        blendT = Mathf.Min(1f, blendT + dt / modeBlendTime);
+                        float k = Mathf.SmoothStep(0f, 1f, blendT);
+                        transform.position = Vector3.Lerp(p + blendFromOffset, transform.position, k);
+                        transform.rotation = Quaternion.Slerp(blendFromRot, transform.rotation, k);
+                    }
+                    lastOffset = transform.position - p;
+                    lastRot = transform.rotation;
+                    hasLast = true;
                     wasAir = air;
                     target.CameraYaw = transform.eulerAngles.y;
                     break;
