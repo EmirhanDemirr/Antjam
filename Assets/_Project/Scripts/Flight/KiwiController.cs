@@ -91,7 +91,25 @@ namespace Antjam.Flight
 
         // ---------------- Durum (HUD, ses, kamera okur) ----------------
         public Mode CurrentMode { get; private set; } = Mode.Ground;
-        public bool InputEnabled { get; set; } = true;
+        /// <summary>Oyuncu kontrolü açık mı. Sersemlemişken (Stun) false döner; ayarlanan değer sersemlikten bağımsız saklanır.</summary>
+        public bool InputEnabled { get => inputEnabled && stunTimer <= 0f; set => inputEnabled = value; }
+        bool inputEnabled = true;
+
+        // ---------------- Sersemleme (engele yavaş çarpınca) ----------------
+        float stunTimer, stunDuration;
+        public bool IsStunned => stunTimer > 0f;
+        /// <summary>0..1, sersemliğin kalan oranı</summary>
+        public float Stun01 => stunDuration > 0f ? Mathf.Clamp01(stunTimer / stunDuration) : 0f;
+        public event Action<float> Stunned;
+
+        /// <summary>Kiwi kısa süre kontrolsüz kalır (yalpalar), sonra oyuncu toparlar.</summary>
+        public void Stun(float seconds)
+        {
+            if (seconds <= 0f) return;
+            stunDuration = Mathf.Max(seconds, stunTimer);
+            stunTimer = stunDuration;
+            Stunned?.Invoke(seconds);
+        }
 
         /// <summary>Klavye yerine dışarıdan input (otopilot, test, AI rakip, tutorial demo).</summary>
         public bool UseExternalInput { get; set; }
@@ -337,6 +355,8 @@ namespace Antjam.Flight
             Turbulence = turb;
             flapCooldownTimer -= dt;
             waterDashTimer -= dt;
+            if (stunTimer > 0f && CurrentMode != Mode.Air) stunTimer = 0f; // yere/suya inince sersemlik biter
+            stunTimer -= dt;
             airLockout -= dt;
 
             if (CurrentMode == Mode.Scripted)
@@ -578,9 +598,17 @@ namespace Antjam.Flight
                     pitch = Mathf.MoveTowards(pitch, pathPitch + 4f, autoTrimRate * dt);
                 }
                 if (Stalled) pitch = Mathf.MoveTowards(pitch, -35f, 45f * dt);
+                if (IsStunned)
+                {
+                    // Sersem: burun düşer, kiwi iki yana yalpalar; süre bittikçe sakinleşir
+                    float s = Stun01;
+                    pitch = Mathf.MoveTowards(pitch, -25f, 70f * dt);
+                    roll = Mathf.Sin(Time.time * 13f) * 40f * s;
+                    yaw += Mathf.Sin(Time.time * 7f) * 60f * s * dt;
+                }
                 pitch = Mathf.Clamp(pitch, -maxPitchDown, maxPitchUp);
 
-                roll = Mathf.MoveTowards(roll, rollInput * maxRoll, rollRate * agi * dt);
+                if (!IsStunned) roll = Mathf.MoveTowards(roll, rollInput * maxRoll, rollRate * agi * dt);
                 yaw += yawFromBank * Mathf.Sin(roll * Mathf.Deg2Rad) * Mathf.Clamp01(Airspeed / 6f) * dt;
             }
             else
@@ -634,7 +662,7 @@ namespace Antjam.Flight
                     UnfoldPopped?.Invoke();
                 }
 
-                if (flapQueued && Flaps >= 1f && flapCooldownTimer <= 0f && Tuck < 0.5f)
+                if (flapQueued && !IsStunned && Flaps >= 1f && flapCooldownTimer <= 0f && Tuck < 0.5f)
                 {
                     Vector3 flapDir = (up * 0.85f + fwd * 0.35f).normalized;
                     rb.AddForce(flapDir * Stats.flapImpulse, ForceMode.Impulse);
