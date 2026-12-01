@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Antjam.Audio
 {
     /// <summary>What a music layer listens to.</summary>
-    public enum MusicDrive { Always, Altitude, Speed, Turbulence, Crafting }
+    public enum MusicDrive { Always, Altitude, Speed, Turbulence, Crafting, Combo, SonicCharge }
 
     /// <summary>A recorded loop that plays for one wind layer, driven by the same value as the synth layer.</summary>
     [Serializable]
@@ -47,7 +47,7 @@ namespace Antjam.Audio
 
         [Header("Fizik > ses (hangi fizik değeri sesi tam açar)")]
         [Tooltip("Havaya göre bağıl hız (m/s): bu hızda 'speed' 1 olur.")]
-        public float airspeedForFull = 45f;
+        public float airspeedForFull = 36f;
         [Tooltip("Oyuncunun bulunduğu yerdeki rüzgâr hızı (m/s): bu hızda girdap gövdesi tam açılır.")]
         public float windForFull = 30f;
         [Tooltip("Dikey rüzgâr (m/s): bu hızda yükselen hava sesi tam açılır.")]
@@ -64,6 +64,25 @@ namespace Antjam.Audio
 
         [Header("Rüzgâr sentezi")]
         public WindSynthTuning synth = new WindSynthTuning();
+
+        [Header("Anlık sesler (sonic burst, strike, çarpma, combo...)")]
+        public MomentTuning moments = new MomentTuning();
+        [Tooltip("Bir anlık sesin kaydı (Audio/SFX) varsa sentez sürümü çalmasın.")]
+        public bool recordingsReplaceSynth = true;
+        [Tooltip("Sonic burst'ten sonra rüzgârın çekildiği oran (0..1) ve geri gelme süresi (sn).")]
+        [Range(0f, 1f)] public float sonicDuck = 0.85f;
+        public float sonicDuckSeconds = 1.4f;
+        [Tooltip("Combo bu adıma ulaşınca müzikteki Combo değeri 1 olur.")]
+        public int comboFullSteps = 8;
+
+        [Header("Oyun henüz çağırmıyorsa hızdan kendiliğinden (köprü)")]
+        [Tooltip("Açık: sonic gerilimi ve patlaması hava hızından kendiliğinden tetiklenir. Oyun FlightAudio.SonicBurst çağırmaya başlayınca kendiliğinden kapanır.")]
+        public bool autoSonic = true;
+        [Tooltip("Gerilimin başladığı ve patlamanın olduğu bağıl hava hızı (m/s); yeniden kurulması için düşülmesi gereken hız.")]
+        public float sonicChargeFromSpeed = 24f, sonicSpeed = 31f, sonicRearmSpeed = 22f;
+        [Tooltip("Açık: yüksek hızda bir engelin yakınından geçince vınlama (near miss) kendiliğinden çalar.")]
+        public bool autoNearMiss = true;
+        public float nearMissMinSpeed = 18f, nearMissDistance = 3.2f;
 
         [Header("Kayıt döngüleri (sentez katmanının yerine ya da üstüne)")]
         public LoopLayer[] loops = new LoopLayer[0];
@@ -92,6 +111,15 @@ namespace Antjam.Audio
                 s_instance.name = ResourcesName + " (defaults)";
             }
             return s_instance;
+        }
+
+        /// <summary>Semitones of a degree above the root.</summary>
+        public float RockSemitones(int degree)
+        {
+            if (rockScale == null || rockScale.Length == 0) return 0f;
+            int n = rockScale.Length;
+            int octave = Mathf.FloorToInt(degree / (float)n);
+            return octave * 12f + rockScale[degree - octave * n];
         }
 
         /// <summary>Frequency of a rock's note: a degree of the scale above the root (degree 5 = the root an octave up).</summary>

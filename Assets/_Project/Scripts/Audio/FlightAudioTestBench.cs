@@ -17,6 +17,7 @@ namespace Antjam.Audio
         public bool autoFlight;
         public bool rocks;
         public float rockWind = 14f;
+        public float sonicCharge;
 
         float _demoTime;
         GameObject _rockRoot;
@@ -43,6 +44,7 @@ namespace Antjam.Audio
             FlightAudio.Override = values;
             FlightAudio.OverrideAltitude = altitude;
             FlightAudio.StartMusic();
+            FlightAudio.SetSonicCharge(sonicCharge);
             if (rocks != (_rockRoot != null)) ToggleRocks();
         }
 
@@ -144,6 +146,30 @@ namespace Antjam.Audio
             if (GUILayout.Button("Güçlü çırp")) FlightAudio.Flap(1.4f);
             bool crafting = values.focus > 0.5f;
             if (GUILayout.Button(crafting ? "Tezgâhtan çık" : "Tezgâha geç")) values.focus = crafting ? 0f : 1f;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6);
+            GUILayout.Label("<b>Anlar</b>", Rich());
+            sonicCharge = Slider("Sonic gerilimi", sonicCharge, 0f, 1f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("SONIC BURST")) { sonicCharge = 0f; FlightAudio.SonicBurst(); }
+            if (GUILayout.Button("Falcon strike")) FlightAudio.FalconStrike();
+            if (GUILayout.Button("Pull-up")) FlightAudio.PullUp();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Çarpma (hafif)")) FlightAudio.Impact(8f, Vector3.zero);
+            if (GUILayout.Button("Çarpma (sert)")) FlightAudio.Impact(25f, Vector3.zero);
+            if (GUILayout.Button("Kanat kırıldı")) FlightAudio.WingBreak();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Near miss sol")) FlightAudio.NearMiss(-1f);
+            if (GUILayout.Button("Near miss sağ")) FlightAudio.NearMiss(1f);
+            if (GUILayout.Button("Boost")) FlightAudio.Boost();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Combo +1  (" + FlightAudio.ComboStep + ")")) FlightAudio.Combo(FlightAudio.ComboStep + 1);
+            if (GUILayout.Button("Combo bitti")) FlightAudio.ComboBreak();
+            if (GUILayout.Button("Suya düşüş")) FlightAudio.Splash();
+            if (GUILayout.Button("İniş")) FlightAudio.Land(0.7f);
             GUILayout.EndHorizontal();
             rocks = GUILayout.Toggle(rocks, " Delikli kayalar (5 nota, rüzgâr çevrelerinde dolaşır)");
             if (rocks) rockWind = Slider("Kaya rüzgârı (m/s)", rockWind, 0f, 30f);

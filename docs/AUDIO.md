@@ -3,7 +3,51 @@
 Oyunun sesi uçuş fiziğinden gelen değerlerle sürülür (GDD bölüm 9). Sahneye hiçbir şey koymanız gerekmez:
 ses yöneticisi her sahnede kendiliğinden açılır. Sizden istenen tek şey, fizik değerlerini bildirmek.
 
+## Prototipe bağlı (hiçbir şey yapmanız gerekmiyor)
+
+`KiwiAudioBridge` her sahnede kendiliğinden açılır, sahnedeki `KiwiController`'ı bulur ve durumunu her fizik
+adımında sese bildirir. `KiwiController`, `Main.unity` ve prefab'lar değişmedi.
+
+- Okudukları: hız, `Wind`, `Turbulence`, `Tuck`, `Roll`, kanat tasarımının malzeme oranları, `WingHP`, `WindField`.
+- Dinlediği olaylar: `HardImpact`, `Splashed`, `WingsBrokeEvent`, `UnfoldPopped` (pull-up), `WallJumped`.
+- Kendi çıkardıkları: kanat çırpma (`Flaps` sayacı düşünce), kalkış, iniş, tezgâh ekranı (`WingDesignerUI.IsOpen`).
+- Prototipin `WindAudio` bileşenini çalışırken **kapatır** (iki rüzgâr üst üste çalmasın diye). Dosya duruyor;
+  silmek isterseniz sahne sahibi kaldırabilir.
+
+**Oyun henüz yapmadığı için köprünün kendiliğinden tetikledikleri** (`FlightAudioSettings` > "Oyun henüz çağırmıyorsa"):
+
+| Ses | Köprü şimdilik nasıl tetikliyor | Oyun mekaniği gelince |
+|---|---|---|
+| Sonic gerilimi ve patlaması | Bağıl hava hızı eşiği geçince (`sonicSpeed`), tekrar kurulması için `sonicRearmSpeed` altına düşmeli | `FlightAudio.SetSonicCharge(0..1)` ve `FlightAudio.SonicBurst()` çağırın; köprününki kendiliğinden kapanır |
+| Near miss vınlaması | Hızlı uçarken yanından, altından ya da üstünden `nearMissDistance` içinde bir engel geçince | `FlightAudio.NearMiss(side)` çağırın; köprününki kendiliğinden kapanır |
+
+## Yeni mekaniklerin sesleri (KIWIND)
+
+Hepsi koddan üretilir; aynı adda bir kayıt `Audio/SFX` içine gelirse onun yerine kayıt çalar.
+
+| Çağrı | Ses | Kayıt adı |
+|---|---|---|
+| `FlightAudio.SetSonicCharge(0..1)` | Patlamadan önce yükselen basınç ve tonal gerilim | |
+| `FlightAudio.SonicBurst()` | Çift vuruşlu patlama, geniş kuyruk; ardından rüzgâr bir an çekilir | `sonic_burst` |
+| `FlightAudio.FalconStrike(power)` | Keskin hava yarılması | `falcon_strike` |
+| `FlightAudio.Impact(speed, position)` | Tok çarpma; kanat da cevap verir (odun çatırtısı, metal çınlaması) | `kiwi_hit` |
+| `FlightAudio.PullUp(power)` | Basınçlı hava, kanat gerilmesi | `pull_up` |
+| `FlightAudio.NearMiss(side, power)` | Kulağın yanından geçen kısa vınlama | `near_miss` |
+| `FlightAudio.Boost(power)` | Wind ring / slingshot: yükselen fırlatma sesi | `boost` |
+| `FlightAudio.Combo(step)` | Her adımda bir nota yükselen çan (kayalarla aynı gamda) | `combo_note` |
+| `FlightAudio.ComboBreak()` | Notanın aşağı kayıp sönmesi | `combo_break` |
+| `FlightAudio.WingBreak()` | Kanadın kırılması, kumaşın yırtılması | `wing_break` |
+| `FlightAudio.Splash(power)`, `FlightAudio.Land(power)` | Suya düşüş, iniş | `splash`, `kiwi_land` |
+
+G-force stresi (odun gıcırtısı, metal rezonansı) ve dalış hızlanması ayrı çağrı istemez: ivmeden ve hızdan kendiliğinden gelir.
+
+Müzik katmanları artık **Combo** ve **SonicCharge** değerlerine de bağlanabilir (hız ve yükseklik zaten vardı):
+hızlandıkça perküsyon, combo yükseldikçe bas gibi.
+
 ## Geliştiriciler için: bağlamak 3 satır
+
+Prototipteki `KiwiController` için gerekmez (köprü yapıyor). Başka bir uçan nesne, yeni bir kontrolcü ya da
+ikinci oyuncu için:
 
 **Yol 1, kodla (önerilen).** Uçuş kontrolcüsünün `FixedUpdate`'inde:
 
@@ -60,7 +104,9 @@ Okuyabileceğiniz değerler (UI, VFX için): `FlightAudio.Speed01`, `FlightAudio
 |---|---|
 | `Scripts/Audio/FlightAudio.cs` | Oyunun çağırdığı API |
 | `Scripts/Audio/FlightAudioDirector.cs` | Kendiliğinden açılan yönetici: sentez, döngüler, müzik |
-| `Scripts/Audio/WindSynthCore.cs` | Sentezin kendisi (Unity'siz saf C#) |
+| `Scripts/Audio/WindSynthCore.cs` | Rüzgâr ve kanat sentezi (Unity'siz saf C#) |
+| `Scripts/Audio/MomentSynthCore.cs` | Anlık seslerin sentezi (sonic burst, strike, çarpma, combo...) |
+| `Scripts/Audio/KiwiAudioBridge.cs` | Prototipin `KiwiController`'ını sese bağlayan köprü |
 | `Scripts/Audio/FlightAudioSettings.cs` | Ayar dosyasının tanımı |
 | `Scripts/Audio/FlightAudioProbe.cs` | Kodsuz bağlama bileşeni |
 | `Scripts/Audio/WindWhistleRock.cs` | Islık çalan kaya |
@@ -110,6 +156,18 @@ Bu adlarda dosya geldiği anda oyunda çalar (çağrılar hazır olduğunda). Ol
 
 ## Durum
 
-Çalışıyor ve denendi (editörde, Play modunda): yönetici, sentezin 9 katmanı, sonda, kayalar, müzik katmanları
-(deneme tonlarıyla), kayıt döngüsü, tezgâh modu. Henüz kulakla ayarlanmadı; seviyeler ölçümle dengelendi.
-Projede henüz hiç ses dosyası yok: tek seferlik seslerin ve müziğin tamamı bekleniyor.
+Çalışıyor ve denendi (editörde, Play modunda, macOS):
+
+- Sandbox'ta: yönetici, rüzgâr sentezinin 9 katmanı, sonda, kayalar, müzik katmanları (deneme tonlarıyla),
+  kayıt döngüsü, tezgâh modu.
+- `Main` sahnesinde otopilotla: köprü kiwi'yi buluyor, giriş düşüşü ve suya düşüş, süzülme, kanat çırpma,
+  kapalı kanatla dalışta gerilim ve 31 m/s'de sonic burst (ardından rüzgâr çekiliyor), dalıştan çıkışta pull-up,
+  duvarın yanından geçerken near miss, duvara çarpma ve kanat kırılması. Konsolda hata yok.
+
+Ölçüm (1 Ara 2026, otopilot): kapalı kanatla tam yükseklikten dalışta ulaşılan en yüksek bağıl hız dört şablonda
+da 32-33 m/s, buna 5-6 saniyede ulaşılıyor. Köprünün sonic eşikleri buna göre: gerilim 24, patlama 31,
+yeniden kurulma 22 m/s. Uçuş dengesi değişirse `FlightAudioSettings`'ten ayarlanır.
+
+Henüz kulakla ayarlanmadı; seviyeler ölçümle dengelendi. Klavyeyle gerçek bir oynanışta denenmedi.
+Falcon strike, boost ve combo'nun oyunda karşılığı yok: yalnızca çağrıları ve test panelindeki düğmeleri var.
+Projede henüz ses dosyası yok: müziğin tamamı ve istenirse seslerin kayıt sürümleri bekleniyor.

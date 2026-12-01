@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4f175b5c09fb4a0ba9638ea29517f1c, type: 3}
   m_Name: FlightAudioSettings
   m_EditorClassIdentifier: Assembly-CSharp::Antjam.Audio.FlightAudioSettings
-  airspeedForFull: 45
+  airspeedForFull: 36
   windForFull: 30
   updraftForFull: 15
   loadForFull: 30
@@ -56,6 +56,31 @@ MonoBehaviour:
     focusCutoffHz: 700
     focusGain: 0.4
     smoothingSeconds: 0.08
+  moments:
+    master: 1
+    sonicBurst: 1
+    falconStrike: 1
+    impact: 1
+    pullUp: 1
+    nearMiss: 1
+    boost: 1
+    comboNote: 1
+    comboBreak: 1
+    wingBreak: 1
+    splash: 1
+    land: 1
+    sonicCharge: 1
+  recordingsReplaceSynth: 1
+  sonicDuck: 0.85
+  sonicDuckSeconds: 1.4
+  comboFullSteps: 8
+  autoSonic: 1
+  sonicChargeFromSpeed: 24
+  sonicSpeed: 31
+  sonicRearmSpeed: 22
+  autoNearMiss: 1
+  nearMissMinSpeed: 18
+  nearMissDistance: 3.2
   loops: []
   music: []
   rockRootHz: 220
