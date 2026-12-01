@@ -94,6 +94,7 @@ namespace Antjam.UI
                 kiwi.position = new Vector3(Mathf.Sin(t * 0.7f) * 0.04f, Mathf.Sin(t * 1.1f) * 0.06f, 0f);
             }
 
+            if (SettingsMenu.IsOpen) return;
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) Play();
         }
 
@@ -102,13 +103,15 @@ namespace Antjam.UI
         void OnGUI()
         {
             UIKit.Begin();
+            if (SettingsMenu.Draw()) return;
             var title = new GUIStyle(UIKit.Huge) { fontSize = 150, alignment = TextAnchor.MiddleLeft };
             UIKit.Shadowed(new Rect(110, 70, 1000, 180), gameTitle, title);
             var sub = new GUIStyle(UIKit.Label) { fontSize = 32, fontStyle = FontStyle.Italic };
             UIKit.Shadowed(new Rect(118, 235, 900, 60), gameSubtitle, sub);
 
             if (GUI.Button(new Rect(118, 800, 340, 76), "OYNA", UIKit.Button)) Play();
-            if (GUI.Button(new Rect(478, 800, 260, 76), "ÇIKIŞ", UIKit.Button)) Application.Quit();
+            if (GUI.Button(new Rect(478, 800, 300, 76), "AYARLAR", UIKit.Button)) SettingsMenu.Open();
+            if (GUI.Button(new Rect(798, 800, 260, 76), "ÇIKIŞ", UIKit.Button)) Application.Quit();
 
             GUI.Label(new Rect(118, 900, 1200, 120),
                 "Yerde: W/A/S/D · Space zıpla · E tezgâh · Fare: bak\nHavada: S/W burun · A/D yatış · Space çırp · Shift kanat kapat",

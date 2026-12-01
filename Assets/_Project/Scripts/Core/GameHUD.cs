@@ -179,10 +179,12 @@ namespace Antjam.Core
         {
             UIKit.Rect(new Rect(-2000, -2000, 6000, 6000), new Color(0, 0, 0, 0.6f));
             float cx = UIKit.RefW * 0.5f;
+            if (SettingsMenu.Draw()) return;
             UIKit.Shadowed(new Rect(0, 300, UIKit.RefW, 100), "DURAKLATILDI", UIKit.Huge);
             if (GUI.Button(new Rect(cx - 200, 460, 400, 70), "Devam", UIKit.Button)) game.Resume();
             if (GUI.Button(new Rect(cx - 200, 550, 400, 70), "Son tezgâha dön", UIKit.Button)) { game.Resume(); game.Respawn(); }
-            if (GUI.Button(new Rect(cx - 200, 640, 400, 70), "Ana menü", UIKit.Button)) game.BackToMenu();
+            if (GUI.Button(new Rect(cx - 200, 640, 400, 70), "Ayarlar", UIKit.Button)) SettingsMenu.Open();
+            if (GUI.Button(new Rect(cx - 200, 730, 400, 70), "Ana menü", UIKit.Button)) game.BackToMenu();
         }
     }
 }

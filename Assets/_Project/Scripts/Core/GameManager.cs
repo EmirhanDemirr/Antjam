@@ -101,7 +101,8 @@ namespace Antjam.Core
                     break;
                 case State.Play: PlayUpdate(); break;
                 case State.Paused:
-                    if (Input.GetKeyDown(KeyCode.Escape)) Resume();
+                    // Ayarlar açıksa Esc önce ayarları kapatır (SettingsMenu kendi kapatır)
+                    if (Input.GetKeyDown(KeyCode.Escape) && !SettingsMenu.IsOpen) Resume();
                     break;
             }
         }
@@ -189,7 +190,7 @@ namespace Antjam.Core
 
         // ------------------------------------------------------------ Pause
         public void Pause() { CurrentState = State.Paused; Time.timeScale = 0f; hud.ShowPause = true; }
-        public void Resume() { CurrentState = State.Play; Time.timeScale = 1f; hud.ShowPause = false; }
+        public void Resume() { if (SettingsMenu.IsOpen) SettingsMenu.Close(); CurrentState = State.Play; Time.timeScale = 1f; hud.ShowPause = false; }
         public void BackToMenu()
         {
             Time.timeScale = 1f;
