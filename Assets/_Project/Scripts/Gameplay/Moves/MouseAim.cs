@@ -117,7 +117,7 @@ namespace Antjam.Moves
             {
                 _helpAt = 0f;
                 var hud = FindAnyObjectByType<GameHUD>();
-                if (hud != null) hud.ShowMessage("Fare: nişan al  ·  W: çırp, nişana doğru hızlan (enerji)  ·  S: fren / süzül  ·  Sol tık: hedef kilitle\nShift: kanatları kapat, dal  ·  bırak: fırla  ·  Space: tek çırpış  ·  F2: klavye modu", 10f);
+                if (hud != null) hud.ShowMessage("Fare: nişan al  ·  W: çırp, nişana doğru hızlan (enerji)  ·  S: fren / süzül  ·  Sol tık: hedef / PLAYER 1 kilitle\nShift: kanatları kapat, dal  ·  bırak: fırla  ·  Space: tek çırpış  ·  F2: klavye modu", 10f);
             }
 
             // the mouse moves the aim (same axes and sensitivity as the rig's free look)
@@ -128,6 +128,22 @@ namespace Antjam.Moves
                 _mouse = new Vector2(Input.GetAxis("Mouse X") * _rig.mouseSensitivity, _rig.invertY ? y : -y);
                 _aimYaw += _mouse.x;
                 _aimPitch = Mathf.Clamp(_aimPitch - _mouse.y, -80f, 70f);
+            }
+
+            // locked on the rival (a left click on PLAYER 1): the aim is held on it. The mouse can still push the
+            // aim off for a moment, it comes back; another left click lets go (see KiwiMoves.ClickTarget).
+            var moves = KiwiMoves.Instance;
+            Transform chase = moves != null ? moves.ChaseTarget : null;
+            if (chase != null)
+            {
+                Vector3 to = chase.position - _kiwi.transform.position;
+                if (to.sqrMagnitude > 9f)   // right beside it there is no direction worth turning to
+                {
+                    to.Normalize();
+                    float k = 1f - Mathf.Exp(-_settings.rivalAimSharpness * Time.unscaledDeltaTime);
+                    _aimYaw += Mathf.DeltaAngle(_aimYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg) * k;
+                    _aimPitch = Mathf.Clamp(Mathf.Lerp(_aimPitch, Mathf.Asin(Mathf.Clamp(to.y, -1f, 1f)) * Mathf.Rad2Deg, k), -80f, 70f);
+                }
             }
 
             // keys on top of it

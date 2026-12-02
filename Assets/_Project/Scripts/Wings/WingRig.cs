@@ -41,7 +41,8 @@ namespace Antjam.Wings
 
         MeshFilter rightMf, leftMf;
         MeshRenderer rightMr, leftMr;
-        Material instMat;
+        Material instMat, instMatL; // sağ / sol: yazı sol kanatta aynalı basılır (Emir)
+        Texture2D paintTexR, paintTexL;
         Mesh rightMesh, leftMesh;
         float flapTimer;
         bool broken;
@@ -57,6 +58,39 @@ namespace Antjam.Wings
             instMat = wingMaterial != null ? new Material(wingMaterial) : null;
             rightMf = CreateWingObject(rightPivot, "WingMesh_R", out rightMr);
             leftMf = CreateWingObject(leftPivot, "WingMesh_L", out leftMr);
+            if (instMat != null)
+            {
+                instMatL = new Material(instMat);
+                leftMr.sharedMaterial = instMatL;
+            }
+        }
+
+        /// <summary>Boya/yazı dokusunu üretip iki kanadın malzemesine verir.</summary>
+        void ApplyPaint(WingDesign design)
+        {
+            paintTexR = WingPaint.BuildTexture(design, false, paintTexR);
+            paintTexL = WingPaint.BuildTexture(design, true, paintTexL);
+            Setup(instMat, paintTexR);
+            Setup(instMatL, paintTexL);
+
+            void Setup(Material m, Texture2D tex)
+            {
+                if (m == null) return;
+                m.color = Color.white; // renk dokuda (boyasız yerler malzeme rengi)
+                if (m.HasProperty("_MainTex")) m.mainTexture = tex;
+                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", design.metal * 0.85f);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f + design.metal * 0.55f);
+                // Siyah-beyaz filtre opak geometriden sonra çalışır: kanat ondan sonra çizilirse boyalar renkli kalır
+                m.renderQueue = WingPaint.KeepColorsInBW ? 3000 : -1;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (paintTexR != null) Destroy(paintTexR);
+            if (paintTexL != null) Destroy(paintTexL);
+            if (instMat != null) Destroy(instMat);
+            if (instMatL != null) Destroy(instMatL);
         }
 
         MeshFilter CreateWingObject(Transform parent, string name, out MeshRenderer mr)
@@ -82,12 +116,7 @@ namespace Antjam.Wings
             rightMf.sharedMesh = rightMesh;
             leftMf.sharedMesh = leftMesh;
 
-            if (instMat != null)
-            {
-                instMat.color = design.BlendedColor();
-                if (instMat.HasProperty("_Metallic")) instMat.SetFloat("_Metallic", design.metal * 0.85f);
-                if (instMat.HasProperty("_Glossiness")) instMat.SetFloat("_Glossiness", 0.15f + design.metal * 0.55f);
-            }
+            ApplyPaint(design);
             broken = false;
             HasWings = true;
             SetVisible(true);
@@ -103,6 +132,7 @@ namespace Antjam.Wings
         {
             broken = b;
             if (instMat != null && b) instMat.color *= 0.55f;
+            if (instMatL != null && b) instMatL.color *= 0.55f;
         }
 
         public void TriggerFlap()

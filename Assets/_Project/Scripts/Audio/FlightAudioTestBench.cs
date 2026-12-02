@@ -10,7 +10,7 @@ namespace Antjam.Audio
     public sealed class FlightAudioTestBench : MonoBehaviour
     {
         const string SceneName = "Sandbox_Fatih";
-        static readonly string[] LayerNames = { "Gövde (girdap)", "Hava akışı", "Islık", "Kumaş", "Odun", "Metal", "Hasar", "Yükselen hava", "Kanat çırpma" };
+        static readonly string[] LayerNames = { "Gövde (girdap)", "Hava akışı", "Islık", "Kumaş", "Odun", "Metal", "Hasar", "Yükselen hava", "Kanat çırpma", "Çukur" };
 
         public WindSynthCore.Params values = new WindSynthCore.Params { speed = 0.35f, vortex = 0.4f, open = 1f, wood = 0.34f, metal = 0.33f, fabric = 0.33f };
         public float altitude;

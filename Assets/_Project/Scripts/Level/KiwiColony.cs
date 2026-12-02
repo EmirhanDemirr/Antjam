@@ -28,6 +28,8 @@ namespace Antjam.Level
         public float spawnAboveRim = 15f;
         [Tooltip("Başlangıçta havada olanlar (sahne açılınca hemen kiwi yağmuru görünsün)")]
         public int initialFalling = 3;
+        [Tooltip("(Emir) Düşenlerin göle iniş noktası: göl yarıçapının bu aralığında rastgele. 0-0 = hepsi tam ortaya (eski davranış)")]
+        public Vector2 fallSpread = new Vector2(0.15f, 0.8f);
 
         [Header("Uçan kiwiler")]
         [Tooltip("Aynı anda girdapta uçmaya çalışan kiwi sayısı")]
@@ -237,17 +239,29 @@ namespace Antjam.Level
             if (Ground(p, out Vector3 g)) Make(KiwiNPC.State.Idle, g, 1.5f);
         }
 
-        /// <summary>Hepsi girdabın gözünden, gölün tam ortasına düşer.</summary>
+        /// <summary>Girdabın gözünden düşerler ama her biri gölün farklı bir yerine iner (Emir: hepsi tam ortaya yığılıyordu).</summary>
         void SpawnFalling(float height)
         {
+            Vector3 target = RandomLakeLanding();
             Vector2 c = UnityEngine.Random.insideUnitCircle * 3f;
-            Make(KiwiNPC.State.Falling, LakeCenter + new Vector3(c.x, height, c.y), 10f);
+            Make(KiwiNPC.State.Falling, target + new Vector3(c.x, height, c.y), 10f).SetFallTarget(target);
+        }
+
+        /// <summary>Göl yüzeyinde rastgele bir iniş noktası (fallSpread aralığında, merkezden uzaklık göl yarıçapına oranla).</summary>
+        public Vector3 RandomLakeLanding()
+        {
+            float lakeR = Lake.Instance != null ? Lake.Instance.radius : LakeRadius;
+            float lo = Mathf.Clamp01(Mathf.Min(fallSpread.x, fallSpread.y)), hi = Mathf.Clamp01(Mathf.Max(fallSpread.x, fallSpread.y));
+            // Alan eşit dağılsın diye karekök: kenara yakın halkalar da yeterince dolsun
+            float r = lakeR * Mathf.Sqrt(UnityEngine.Random.Range(lo * lo, hi * hi));
+            float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            return LakeCenter + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
         }
 
         /// <summary>Düşen kiwilerin hedefi: gölün tam ortası (su yüzeyinde)</summary>
         public Vector3 LakeCenter => new Vector3(Center.x, Lake.Instance != null ? Lake.SurfaceY : Center.y, Center.z);
 
-        void Make(KiwiNPC.State state, Vector3 pos, float wanderRadius)
+        KiwiNPC Make(KiwiNPC.State state, Vector3 pos, float wanderRadius)
         {
             var go = Instantiate(kiwiVisualPrefab, pos, Quaternion.identity, transform);
             go.name = "Kiwi_" + npcs.Count;
@@ -270,6 +284,7 @@ namespace Antjam.Level
             go.AddComponent<Survival.KiwiTrader>();
             npcs.Add(npc);
             if (state != KiwiNPC.State.Falling) TotalArrived++;
+            return npc;
         }
 
         // ---------------------------------------------------------------- Yardımcılar

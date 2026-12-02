@@ -655,7 +655,7 @@ namespace Antjam.Flight
             if (wings)
             {
                 // Kapalı kanatla daha çevik: engel arasından sıyrılmak için
-                float agi = Mathf.Lerp(0.6f, 1.4f, Stats.agility) * (1f + 0.4f * Tuck);
+                float agi = Mathf.Lerp(0.6f, 1.4f, Stats.agility) * WingStats.M(Stats.agilityMul) * (1f + 0.4f * Tuck); // malzeme: kumaş çevik, metal hantal (Emir)
                 pitch += pitchInput * pitchRate * agi * dt;
                 if (Mathf.Approximately(pitchInput, 0f) && Airspeed > 1f)
                 {

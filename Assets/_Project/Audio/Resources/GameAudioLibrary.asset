@@ -19,3 +19,21 @@ MonoBehaviour:
     audioEvent: {fileID: 11400000, guid: daef2d3bf74444747917d8067813e2ae, type: 2}
   - id: wing_dash
     audioEvent: {fileID: 11400000, guid: 656c0e1778ed5457fa5aed06ec686ad4, type: 2}
+  - id: kiwi_hurt
+    audioEvent: {fileID: 11400000, guid: c08885bc4dba643cca8c90ab4562363b, type: 2}
+  - id: kiwi_nam
+    audioEvent: {fileID: 11400000, guid: 7831cd2be7cf04ed091383bdd9873c29, type: 2}
+  - id: kiwi_talk
+    audioEvent: {fileID: 11400000, guid: 3da62d6cc61aa4e8d869b27454390b1d, type: 2}
+  - id: ui_click
+    audioEvent: {fileID: 11400000, guid: 586e68760c16240e3895ea3f4b33d65a, type: 2}
+  - id: wing_flap
+    audioEvent: {fileID: 11400000, guid: 89bb40fae17944151ac78671c7710e29, type: 2}
+  - id: wing_flap_strong
+    audioEvent: {fileID: 11400000, guid: ca0e895788fca4a3e90363e4b85fe54c, type: 2}
+  - id: sonic_sub_edge
+    audioEvent: {fileID: 11400000, guid: 14b8689df232c4b6481e88df7680de35, type: 2}
+  - id: splash
+    audioEvent: {fileID: 11400000, guid: c9171f3458bb34050ac84bde01b03081, type: 2}
+  - id: kiwi_viu
+    audioEvent: {fileID: 11400000, guid: b23eb979d060d4150b1181c646f97c52, type: 2}

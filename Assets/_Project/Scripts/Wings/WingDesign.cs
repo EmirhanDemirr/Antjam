@@ -24,6 +24,16 @@ namespace Antjam.Wings
         [Range(0, 1)] public float metal = 0.2f;
         [Range(0, 1)] public float fabric = 0.4f;
 
+        // ---- Görünüm (Emir): boya ızgarası ve yazı, bkz. WingPaint
+        [Tooltip("WingPaint.GW × GH hücre; 0 = boyasız, 1.. = WingPaint.Colors renk kodu")]
+        public byte[] paint;
+        public string text = "";
+        public byte textColor = 2;
+        [Tooltip("Yazının merkezi, ızgaraya göre 0..1")]
+        public Vector2 textPos = new Vector2(0.45f, 0.5f);
+        [Range(1, 3)] public int textSize = 1;
+        public bool textOutline = true;
+
         public Vector2[] GetPolygon()
         {
             var poly = new Vector2[points.Length + 2];
@@ -51,7 +61,12 @@ namespace Antjam.Wings
 
         public WingDesign Clone()
         {
-            return new WingDesign { points = (Vector2[])points.Clone(), wood = wood, metal = metal, fabric = fabric };
+            return new WingDesign
+            {
+                points = (Vector2[])points.Clone(), wood = wood, metal = metal, fabric = fabric,
+                paint = paint != null ? (byte[])paint.Clone() : null,
+                text = text, textColor = textColor, textPos = textPos, textSize = textSize, textOutline = textOutline,
+            };
         }
 
         public Color BlendedColor()
@@ -117,6 +132,28 @@ namespace Antjam.Wings
         public const float WoodHP = 70f, MetalHP = 170f, FabricHP = 15f, BaseHP = 30f;
         // Parazit sürükleme katkısı (kumaş çırpınır, metal pürüzsüz)
         public const float WoodCd0 = 0.012f, MetalCd0 = 0.004f, FabricCd0 = 0.03f, BaseCd0 = 0.018f;
+
+        // ---- Terazi dengesi (Emir): her malzemenin güçlü ve zayıf yanı. Karışımda oranlarla harmanlanır. Odun = 1 (dengeli)
+        //                          Odun   Metal  Kumaş
+        // İtki ivmesi (W/Q)        1.0    1.5    0.7    metal hızlı ivmelenir, kumaş yavaş
+        // İtkide en yüksek hız     1.0    1.15   0.9
+        // Enerji harcaması         1.0    1.7    0.6    metal çabuk yorar, kumaş idareli
+        // Enerji dolumu            1.0    0.7    1.4
+        // Süzülürken alçalma (S)   1.0    2.0    0.45   kumaş havada asılı kalır, metal düşer
+        // Dönüş çevikliği          1.0    0.8    1.2
+        // Kayada sersemleme süresi 1.0    0.4    1.5    metal sarsılmaz, kumaş savrulur
+        // Kayayı kırma hızı        1.0    0.75   1.25   metal kayaları daha kolay kırar
+        public static readonly Vector3 ThrustMul = new Vector3(1f, 1.5f, 0.7f);
+        public static readonly Vector3 TopSpeedMul = new Vector3(1f, 1.15f, 0.9f);
+        public static readonly Vector3 DrainMul = new Vector3(1f, 1.7f, 0.6f);
+        public static readonly Vector3 RechargeMul = new Vector3(1f, 0.7f, 1.4f);
+        public static readonly Vector3 HoverSinkMul = new Vector3(1f, 2f, 0.45f);
+        public static readonly Vector3 AgilityMul = new Vector3(1f, 0.8f, 1.2f);
+        public static readonly Vector3 StunMul = new Vector3(1f, 0.4f, 1.5f);
+        public static readonly Vector3 BreakMul = new Vector3(1f, 0.75f, 1.25f);
+
+        /// <summary>Oranlarla harmanlanmış çarpan (x odun, y metal, z kumaş).</summary>
+        public static float Blend(Vector3 m, WingDesign d) => d.wood * m.x + d.metal * m.y + d.fabric * m.z;
     }
 
     /// <summary>Geometriden ve materyalden türetilen fiziksel değerler + UI için 0..1 statlar.</summary>
@@ -133,6 +170,14 @@ namespace Antjam.Wings
 
         // UI (0..1)
         public float lift, speed, durability, agility, weight, glide;
+
+        // Malzeme dengesi çarpanları (Emir); kanatsızken 0 olur, kullanırken WingStats.M() ile 1'e düşür
+        public float thrustMul, topSpeedMul, drainMul, rechargeMul, hoverSinkMul, agilityMul, stunMul, breakMul;
+        // Malzeme dengesi UI (0..1)
+        public float accel01, stamina01, float01, toughness01;
+
+        /// <summary>Çarpan tanımsızsa (kanat yok) 1.</summary>
+        public static float M(float v) => v > 0f ? v : 1f;
 
         public static WingStats Compute(WingDesign d, float bodyMass)
         {
@@ -169,6 +214,22 @@ namespace Antjam.Wings
             s.agility = Mathf.Clamp01(2.2f / (Mathf.Sqrt(s.totalMass) * s.span));
             s.weight = Mathf.Clamp01(s.totalMass / 8f);
             s.glide = Mathf.Clamp01(s.liftToDragMax / 18f);
+
+            // Malzeme dengesi (oranların toplamı 1 varsayılır)
+            float sum = Mathf.Max(0.0001f, d.wood + d.metal + d.fabric);
+            var n = new WingDesign { wood = d.wood / sum, metal = d.metal / sum, fabric = d.fabric / sum };
+            s.thrustMul = WingMaterials.Blend(WingMaterials.ThrustMul, n);
+            s.topSpeedMul = WingMaterials.Blend(WingMaterials.TopSpeedMul, n);
+            s.drainMul = WingMaterials.Blend(WingMaterials.DrainMul, n);
+            s.rechargeMul = WingMaterials.Blend(WingMaterials.RechargeMul, n);
+            s.hoverSinkMul = WingMaterials.Blend(WingMaterials.HoverSinkMul, n);
+            s.agilityMul = WingMaterials.Blend(WingMaterials.AgilityMul, n);
+            s.stunMul = WingMaterials.Blend(WingMaterials.StunMul, n);
+            s.breakMul = WingMaterials.Blend(WingMaterials.BreakMul, n);
+            s.accel01 = Mathf.InverseLerp(0.7f, 1.5f, s.thrustMul);
+            s.stamina01 = Mathf.InverseLerp(0.7f / 1.7f, 1.4f / 0.6f, s.rechargeMul / s.drainMul);
+            s.float01 = Mathf.InverseLerp(2f, 0.45f, s.hoverSinkMul);
+            s.toughness01 = Mathf.InverseLerp(1.5f, 0.4f, s.stunMul);
             return s;
         }
 

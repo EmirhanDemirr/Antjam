@@ -98,7 +98,11 @@ namespace Antjam.Level
             float speed = relV.magnitude;
             Vector3 contact = c + n * radius;
 
-            if (speed >= breakSpeed)
+            // Malzeme: metal kanat kayayı daha düşük hızda kırar ve daha az sersemler, kumaş tersi (Emir)
+            float breakAt = breakSpeed * (kiwi.HasWings ? Antjam.Wings.WingStats.M(kiwi.Stats.breakMul) : 1f);
+            float stunFor = stunSeconds * (kiwi.HasWings ? Antjam.Wings.WingStats.M(kiwi.Stats.stunMul) : 1f);
+
+            if (speed >= breakAt)
             {
                 // Çok hızlı: kaya parçalanır, kiwi içinden geçer, hızının küçük bir kısmını kaybeder
                 body.linearVelocity = velocity + relV * breakKeep;
@@ -120,7 +124,7 @@ namespace Antjam.Level
             {
                 // Yavaş: geri itil, sersemle
                 body.linearVelocity = velocity + n * knockback + Vector3.down * 1.5f;
-                kiwi.Stun(stunSeconds);
+                kiwi.Stun(stunFor);
                 MovesFx.Impact(contact, n, 0.25f, Rig(), false);
             }
         }

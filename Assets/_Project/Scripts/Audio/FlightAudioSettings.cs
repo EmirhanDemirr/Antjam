@@ -36,6 +36,34 @@ namespace Antjam.Audio
         [Range(0f, 1.5f)] public float gain = 1f;
     }
 
+    /// <summary>One stem of a music set. With from/to at 0 it always plays; otherwise it fades in with the kiwi's activity.</summary>
+    [Serializable]
+    public sealed class MusicStem
+    {
+        public string name = "stem";
+        public AudioClip clip;
+        [Range(0f, 1.5f)] public float gain = 1f;
+        [Tooltip("Seviye 0 setinde hareketlilik, uçuş setlerinde uçuşun 'kuruluşu' (0..1) bu iki değer arasında katmanı açar. İkisi de 0: her zaman çalar.")]
+        public float from = 0f, to = 0f;
+        [Tooltip("0: her turda çalar. 1: yalnızca tek turlarda (1., 3. ...). 2: yalnızca çift turlarda. Tur: sete her giriş ve setin her başa dönüşü.")]
+        [Range(0, 2)] public int pass = 0;
+    }
+
+    /// <summary>
+    /// A set of stems cut from the same bars of the music: they start on the same sample and loop together.
+    /// tier 0 = calm (ground, hub, workbench), 1 = flight, 2 = peak (sonic, combo). Two sets with tier 1 take turns.
+    /// </summary>
+    [Serializable]
+    public sealed class MusicSet
+    {
+        public string name = "set";
+        [Range(0, 2)] public int tier;
+        [Tooltip("İlk stem'in uzunluğu kaç ölçü. Geçişler ölçü çizgisinde yapılır.")]
+        [Min(1)] public int bars = 16;
+        [Range(0f, 1.5f)] public float gain = 1f;
+        public MusicStem[] stems = new MusicStem[0];
+    }
+
     /// <summary>
     /// The audio settings of the game: how the flight physics is turned into sound, the wind synth's tuning,
     /// recorded loops that replace synth layers, the music stems.
@@ -61,6 +89,16 @@ namespace Antjam.Audio
         [Range(0f, 1.5f)] public float windVolume = 0.8f;
         [Range(0f, 1.5f)] public float musicVolume = 0.8f;
         [Min(0.05f)] public float musicFadeSeconds = 2.5f;
+
+        [Header("Atmosfer (orman döngüsü, çukurun uğultusu) ve giriş düşüşü")]
+        [Tooltip("Oyun sahnesinde arkada dönen orman kaydı. Yerde tam, uçarken ve yükseldikçe geri çekilir.")]
+        public AudioClip forestLoop;
+        [Range(0f, 1.5f)] public float forestGain = 1f;
+        [Tooltip("Orman kaydının tam hızda uçarken ve çukurun en tepesinde kalan oranı (0..1).")]
+        [Range(0f, 1f)] public float forestAtFullSpeed = 0.3f, forestAtTop = 0.55f;
+        [Tooltip("Giriş düşüşünde (GameManager.State.Intro) rüzgârın kaldığı oran ve sahne açılınca rüzgârın gelme süresi (sn).")]
+        [Range(0f, 1f)] public float introWindGain = 0.45f;
+        public float windEaseSeconds = 2.5f;
 
         [Header("Rüzgâr sentezi")]
         public WindSynthTuning synth = new WindSynthTuning();
@@ -89,6 +127,55 @@ namespace Antjam.Audio
 
         [Header("Adaptif müzik katmanları")]
         public MusicLayer[] music = new MusicLayer[0];
+
+        [Header("Müzik setleri (enerji seviyeleri) ve menü müziği")]
+        [Tooltip("Seviye 0: yerde / atölyede. Seviye 1: uçuşta (iki set sırayla çalar). Seviye 2: sonic ve combo doruğu.")]
+        public MusicSet[] musicSets = new MusicSet[0];
+        public AudioClip menuMusic;
+        [Range(0f, 1.5f)] public float menuMusicGain = 0.8f;
+        [Tooltip("Düşüşte ve yerde, uçmaya başlamadan önce arkada çalan sakin parça. Boşsa yerde seviye 0 seti çalar.")]
+        public AudioClip groundMusic;
+        [Tooltip("0: zemin parçası çalmaz (yerde yalnızca atmosfer).")]
+        [Range(0f, 1.5f)] public float groundMusicGain = 0f;
+        [Tooltip("Açık: zemin parçası yokken yerde seviye 0 seti çalar. Kapalı: yerde müzik yok, set yalnızca inişten sonra kısa süre çalar.")]
+        public bool calmSetOnGround = false;
+        [Tooltip("Oyun sahnesi açılınca menü müziği düşüş boyunca bu sürede söner (sn, 1'den 0'a); suya düşünce kalanı şu sürede biter.")]
+        public float menuFallFadeSeconds = 4.5f, menuEndFadeSeconds = 0.8f;
+        [Tooltip("Uçuştan yere inince seviye 0 seti bu kadar saniye çalar, sonra sakin parçaya dönülür (0: doğrudan sakin parça).")]
+        public float musicCooldownSeconds = 20f;
+        [Tooltip("Bu adlı sahnede menü müziği çalar, setler susar.")]
+        public string menuScene = "MainMenu";
+        [Tooltip("Kanatla bu kadar saniye havada kalınca uçuş müziğine geçilir; yerde bu kadar saniye kalınca sakin müziğe dönülür.")]
+        public float musicFlightAfter = 0.8f, musicCalmAfter = 3f;
+        [Tooltip("Heyecan (0..1) bu değeri geçince doruk müziği girer; altına düşünce (ve en az 'hold' saniye çaldıysa) çıkar.")]
+        [Range(0f, 1f)] public float musicPeakOn = 0.8f, musicPeakOff = 0.45f;
+        public float musicPeakHold = 12.8f;
+        [Tooltip("Heyecanın sönme süresi (sn, 1'den 0'a).")]
+        public float musicPeakRelease = 10f;
+        [Tooltip("Doruk seti en çok bu kadar saniye çalar, sonra en az şu kadar saniye uçuş setine dönülür (art arda dalışlarda değişiklik olsun diye).")]
+        public float musicPeakMaxSeconds = 25.6f, musicPeakRestSeconds = 6.4f;
+        [Tooltip("Uçuş müziğinin kuruluş süresi (sn): katmanlar bu süre içinde sırayla girer (hızlı uçuş ve sonic dolumu hızlandırır). Sessizlikten giren setin açılma süresi (sn).")]
+        public float musicBuildSeconds = 16f, musicEntryFade = 3f;
+        [Header("Düşen kiwilerin ıslığı (kiwi_viu: koloni kiwileri düşerken ve meteor kiwiler)")]
+        public bool fallWhistle = true;
+        [Range(0f, 1f)] public float fallWhistleVolume = 0.65f;
+        [Tooltip("Islığın duyulduğu uzaklık (m): kiwi dinleyenin bu kadar yakınından geçecekse (ya da yakınına inecekse) çalar.")]
+        public float fallWhistleRange = 70f;
+        [Tooltip("Islık, en yakın geçişten (ya da inişten) bu kadar saniye önce başlar. Kayıt 1,6 sn.")]
+        public float fallWhistleLead = 0.9f;
+        [Tooltip("Doppler abartısı: 1 = gerçek hava, 0 = perde kaymaz. Yaklaşırken tizleşir, geçince pesleşir.")]
+        [Range(0f, 5f)] public float fallWhistleDoppler = 2.5f;
+        [Tooltip("Meteor kiwilerin ıslık çalma olasılığı (çok sık düşüyorlar) ve iki ıslık arasındaki en kısa süre (sn).")]
+        [Range(0f, 1f)] public float fallWhistleMeteorChance = 0.5f;
+        public float fallWhistleMinGap = 1.5f;
+
+        [Tooltip("Uçuş seti bu kadar tur çaldıktan sonra öbür uçuş setine geçilir (0: geçilmez).")]
+        public int musicSwapAfterLoops = 2;
+        [Tooltip("Set değişirken eskisinin sönme süresi (sn) ve katmanların açılıp kapanma süresi (sn).")]
+        public float musicSetFade = 0.4f, musicStemFade = 1.5f;
+        [Tooltip("Sonic burst anında müziğin çekildiği oran (0..1) ve geri gelme süresi (sn). Vuruşta bunun %60'ı.")]
+        [Range(0f, 1f)] public float musicDuck = 0.45f;
+        public float musicDuckSeconds = 1.2f;
 
         [Header("Delikli kayalar (ıslık notaları)")]
         [Tooltip("Kayaların 0. derecesinin frekansı. Müziğin tonuna göre ayarla (220 = La).")]

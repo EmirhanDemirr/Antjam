@@ -131,7 +131,7 @@ namespace Antjam.Moves
             if (!flying)
             {
                 SonicCharge = 0f;
-                _zoomUntil = 0f; _diving = false; _lock = null; _hover = null; NearbyTargets.Clear();
+                _zoomUntil = 0f; _diving = false; _lock = null; _hover = null; _rivalLock = false; _rivalHover = false; NearbyTargets.Clear();
                 _near = false;
                 if (!_sonicArmed && Airspeed < _settings.sonicRearmSpeed) _sonicArmed = true;
                 // feet on the ground or in the water: the run is over
@@ -221,8 +221,14 @@ namespace Antjam.Moves
 
         // ------------------------------------------------------------------ targets in a dive
 
-        /// <summary>The piece of debris the dive is locked on, null if none.</summary>
-        public Transform LockedTarget => _lock != null && _lock.enabled ? _lock.transform : null;
+        /// <summary>What is locked: the piece of debris the dive is bent to, or the rival (PLAYER 1). Null if nothing.</summary>
+        public Transform LockedTarget => RivalLocked ? Rival : _lock != null && _lock.enabled ? _lock.transform : null;
+        /// <summary>True while the lock is on the rival: the mouse aim then stays on it (see MouseAim).</summary>
+        public bool RivalLocked => _rivalLock && Rival != null;
+        /// <summary>The rival's kiwi while it is locked, null otherwise: where the aim is held.</summary>
+        public Transform ChaseTarget => RivalLocked ? Rival : null;
+        static Transform Rival => GhostRival.Instance != null ? GhostRival.Instance.RivalTransform : null;
+        bool _rivalLock, _rivalHover;
         /// <summary>Pieces of debris ahead that could be struck (for marking them on screen).</summary>
         public readonly List<Transform> NearbyTargets = new List<Transform>();
 
@@ -233,20 +239,40 @@ namespace Antjam.Moves
         bool _lockFresh;
 
         /// <summary>The piece under the aim right now: what a left click would lock. Null if none.</summary>
-        public Transform HoverTarget => _hover != null && _hover.enabled && _hover != _lock ? _hover.transform : null;
+        public Transform HoverTarget => _rivalHover && !_rivalLock && Rival != null ? Rival
+                                        : _hover != null && _hover.enabled && _hover != _lock ? _hover.transform : null;
         Collider _hover;
 
-        /// <summary>What a left click does: lock the piece under the aim, or with nothing there, let go of the lock.</summary>
+        /// <summary>
+        /// What a left click does: lock what is under the aim (a piece of debris, or the rival), or with nothing
+        /// there, let go of the lock. A lock on the rival holds the aim on it, so the next click lets go of it.
+        /// </summary>
         public void ClickTarget()
         {
+            if (_rivalLock)
+            {
+                _rivalLock = false;
+                if (_hover == null || !_hover.enabled) return;   // only let go; a piece under the aim is taken instead
+            }
+            else if (_rivalHover && Rival != null)
+            {
+                _rivalLock = true; _lock = null;
+                LockSound();
+                return;
+            }
             if (_hover != null && _hover.enabled && _hover != _lock)
             {
                 _lock = _hover; _lockFresh = true;
-                FlightAudio.Play(Sfx.UiClick);
-                var director = FlightAudioDirector.Instance;
-                if (director != null && director.Moments != null) director.Moments.Trigger(Moment.ComboNote, 0.5f, 0f, FlightAudioSettings.Get().RockHz(7) * 2f);
+                LockSound();
             }
             else if (_hover == null) _lock = null;
+        }
+
+        static void LockSound()
+        {
+            FlightAudio.Play(Sfx.UiClick);
+            var director = FlightAudioDirector.Instance;
+            if (director != null && director.Moments != null) director.Moments.Trigger(Moment.ComboNote, 0.5f, 0f, FlightAudioSettings.Get().RockHz(7) * 2f);
         }
 
         void Update()
@@ -264,7 +290,8 @@ namespace Antjam.Moves
         {
             NearbyTargets.Clear();
             _hover = null;
-            if (!_settings.strikeEnabled || !_settings.targetAssist) { _lock = null; return direction; }
+            _rivalHover = false;
+            if (!_settings.strikeEnabled || !_settings.targetAssist) { _lock = null; _rivalLock = false; return direction; }
 
             if (Time.time >= _nextDebrisScan)
             {
@@ -299,6 +326,24 @@ namespace Antjam.Moves
                 float score = angle + distance * 0.05f;
                 if (score < best) { best = score; _hover = collider; }
             }
+
+            // the rival (PLAYER 1) can be locked too: a small bird that keeps moving, so it is easier to pick
+            // than a rock and from further away. Its lock bends nothing here: the mouse aim follows it.
+            var rival = Rival;
+            if (rival == null) _rivalLock = false;
+            else
+            {
+                Vector3 to = rival.position - position;
+                float distance = to.magnitude;
+                if (_rivalLock && distance > _settings.rivalLockRange * 1.3f) _rivalLock = false;
+                if (distance <= _settings.rivalLockRange && distance > 1f)
+                {
+                    float angle = Vector3.Angle(look, to);
+                    float score = angle * 0.6f + distance * 0.05f;
+                    if (angle <= pickAngle * _settings.rivalPickFactor && score < best) { best = score; _hover = null; _rivalHover = true; }
+                }
+            }
+            if (_rivalLock) { _lock = null; return direction; }
 
             // a lock lasts until the piece is gone, far away, or well behind
             if (_lock != null)

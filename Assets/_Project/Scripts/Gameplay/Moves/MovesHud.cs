@@ -156,8 +156,8 @@ namespace Antjam.Moves
                         if (screen.z > 0f)
                         {
                             _small.alignment = TextAnchor.MiddleCenter;
-                            Shadowed(new Rect(screen.x / scale - 100f, (Screen.height - screen.y) / scale + 34f, 200f, 28f),
-                                "HEDEF  " + Vector3.Distance(locked.position, kiwi.transform.position).ToString("0") + " m", _small, MovesFx.Energy);
+                            Shadowed(new Rect(screen.x / scale - 180f, (Screen.height - screen.y) / scale + 34f, 360f, 28f),
+                                _moves.RivalLocked ? "KİLİTLİ  ·  SOL TIK: bırak" : "HEDEF  " + Vector3.Distance(locked.position, kiwi.transform.position).ToString("0") + " m", _small, MovesFx.Energy);
                         }
                     }
                 }

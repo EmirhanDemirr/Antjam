@@ -3,7 +3,7 @@ using System;
 namespace Antjam.Audio
 {
     /// <summary>The layers of the wind / wing sound. Used as an index for gains, meters and loop overrides.</summary>
-    public enum WindLayer { Body, Airflow, Whistle, Fabric, Wood, Metal, Damage, Updraft, Flap, Count }
+    public enum WindLayer { Body, Airflow, Whistle, Fabric, Wood, Metal, Damage, Updraft, Flap, Pit, Count }
 
     /// <summary>
     /// Everything that can be tuned by ear in the wind synth. Lives inside FlightAudioSettings, read live by the
@@ -16,7 +16,7 @@ namespace Antjam.Audio
         public float master = 1f;
 
         // one gain per layer
-        public float body = 1f, airflow = 1f, whistle = 1f, fabric = 1f, wood = 1f, metal = 1f, damage = 1f, updraft = 1f, flap = 1f;
+        public float body = 1f, airflow = 1f, whistle = 1f, fabric = 1f, wood = 1f, metal = 1f, damage = 1f, updraft = 1f, flap = 1f, pit = 1f;
 
         // body: the vortex itself, a huge low roar
         public float bodyCutoffHz = 80f;          // at a calm spot
@@ -51,6 +51,12 @@ namespace Antjam.Audio
         // damage: loose parts rattling
         public float rattlesPerSecond = 45f;
 
+        // pit: the hollow of the giant pit, a slow breathing drone (two low resonances, a far moan, dull air)
+        public float pitLowHz = 65.4f;            // the root (C2): the music's key
+        public float pitFifthHz = 98f;
+        public float pitMoanHz = 392f;
+        public float pitAirHz = 260f;
+
         // focus (crafting table, pause): the wind steps back and gets dull
         public float focusCutoffHz = 700f;
         public float focusGain = 0.4f;
@@ -78,6 +84,7 @@ namespace Antjam.Audio
             public float open;        // 0..1 wings spread (0 = folded for a dive)
             public float bank;        // -1..1 roll, moves the air to one ear
             public float focus;       // 0..1 see WindSynthTuning.focusGain
+            public float pit;         // 0..1 how much of the pit's own hollow sound is heard (0 outside the game)
         }
 
         /// <summary>Where the sound should go. Written by the game thread, followed smoothly by the audio thread.</summary>
@@ -95,7 +102,7 @@ namespace Antjam.Audio
 
         // measured on this synth with every drive at 1: brings each layer to a sensible level at gain 1
         const float BodyNorm = 4.6f, SubNorm = 1.36f, AirNorm = 0.78f, WhistleNorm = 1.9f, FabricNorm = 1.7f, WoodNorm = 25f,
-                    MetalNorm = 4.5f, DamageNorm = 0.9f, UpdraftNorm = 1.26f, FlapNorm = 0.65f;
+                    MetalNorm = 4.5f, DamageNorm = 0.9f, UpdraftNorm = 1.26f, FlapNorm = 0.65f, PitNorm = 0.6f;
         const int ControlFrames = 32;
 
         readonly float _rate;
@@ -110,6 +117,9 @@ namespace Antjam.Audio
         Svf _woodA, _woodB, _dmgA, _dmgB;
         Svf _m0, _m1, _m2, _m3;
         float _focusL, _focusR, _aFocus;
+        Svf _pitLowL, _pitLowR, _pitFifthL, _pitFifthR, _pitMoanL, _pitMoanR;
+        float _pa1L, _pa2L, _pa1R, _pa2R, _aPitAir, _gPitLow, _gPitFifth, _gPitMoan, _gPitAir;
+        Wander _pitBreath, _pitFifthSwell, _pitMoanSwell, _pitMoanDrift;
 
         // slow movement
         Wander _swell, _gustSlow, _gustFast, _gustSideL, _gustSideR, _whWander;
@@ -133,6 +143,8 @@ namespace Antjam.Audio
             _seed = seed == 0 ? 1u : seed;
             _swell = new Wander(NextSeed()); _gustSlow = new Wander(NextSeed()); _gustFast = new Wander(NextSeed());
             _gustSideL = new Wander(NextSeed()); _gustSideR = new Wander(NextSeed()); _whWander = new Wander(NextSeed());
+            _pitBreath = new Wander(NextSeed()); _pitFifthSwell = new Wander(NextSeed());
+            _pitMoanSwell = new Wander(NextSeed()); _pitMoanDrift = new Wander(NextSeed());
         }
 
         /// <summary>A metal ring from the wing (an impact, a jolt). 0..1. Safe to call from the game thread.</summary>
@@ -262,6 +274,16 @@ namespace Antjam.Audio
                         if (_flapTime > 0.75f) _flapTime = -1f;
                     }
 
+                    // pit: low resonances a little apart in the two ears, a far moan, dull air
+                    if (_gPitLow > 1e-6f)
+                    {
+                        _pa1L += _aPitAir * (nL - _pa1L); _pa2L += _aPitAir * (_pa1L - _pa2L);
+                        _pa1R += _aPitAir * (nR - _pa1R); _pa2R += _aPitAir * (_pa1R - _pa2R);
+                        a = _pitLowL.Band(nL) * _gPitLow + _pitFifthL.Band(nR) * _gPitFifth + _pitMoanL.Band(nL) * _gPitMoan + _pa2L * _gPitAir;
+                        b = _pitLowR.Band(nR) * _gPitLow + _pitFifthR.Band(nL) * _gPitFifth + _pitMoanR.Band(nR) * _gPitMoan + _pa2R * _gPitAir;
+                        _sum[9] += a * a + b * b; l += a; r += b;
+                    }
+
                     // focus, master, soft ceiling
                     _focusL += _aFocus * (l - _focusL); _focusR += _aFocus * (r - _focusR);
                     float f = _p.focus, fg = (1f + (t.focusGain - 1f) * f) * t.master * OutputGain * _duckGain;
@@ -335,6 +357,7 @@ namespace Antjam.Audio
             _p.open += (Clamp01(g.open) - _p.open) * k;
             _p.bank += (Math.Max(-1f, Math.Min(1f, g.bank)) - _p.bank) * k;
             _p.focus += (Clamp01(g.focus) - _p.focus) * k;
+            _p.pit += (Clamp01(g.pit) - _p.pit) * (1f - MathF.Exp(-dt / 1.2f));   // slowly: it is a place, not an event
             var p = _p;
 
             float swell = _swell.Tick(0.13f, dt);
@@ -441,6 +464,21 @@ namespace Antjam.Audio
                 LayerDrive[8] = e;
             }
             else LayerDrive[8] = 0f;
+
+            // pit
+            float dPit = p.pit;
+            LayerDrive[9] = dPit;
+            float gp = Mute[9] ? 0f : dPit * t.pit * PitNorm;
+            float breath = 0.8f + 0.2f * _pitBreath.Tick(0.09f, dt);
+            _gPitLow = gp * 2.2f * breath;
+            _gPitFifth = gp * 1.5f * (0.65f + 0.35f * _pitFifthSwell.Tick(0.06f, dt));
+            _gPitMoan = gp * 0.3f * (0.5f + 0.5f * _pitMoanSwell.Tick(0.11f, dt));
+            _gPitAir = gp * 0.5f * breath;
+            float drift = 1f + 0.03f * _pitMoanDrift.Tick(0.05f, dt);
+            _pitLowL.Set(t.pitLowHz, 7f, _rate); _pitLowR.Set(t.pitLowHz * 1.012f, 7f, _rate);
+            _pitFifthL.Set(t.pitFifthHz, 9f, _rate); _pitFifthR.Set(t.pitFifthHz * 0.991f, 9f, _rate);
+            _pitMoanL.Set(t.pitMoanHz * drift, 14f, _rate); _pitMoanR.Set(t.pitMoanHz * 0.5f * drift, 12f, _rate);
+            _aPitAir = 1f - MathF.Exp(-6.2831853f * t.pitAirHz / _rate);
 
             _aFocus = 1f - MathF.Exp(-6.2831853f * t.focusCutoffHz / _rate);
         }

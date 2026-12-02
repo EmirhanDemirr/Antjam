@@ -98,6 +98,11 @@ namespace Antjam.Moves
 
             bool folded = _kiwi.Tuck > 0.5f;
             Vector3 velocity = _body.linearVelocity;
+            // (Emir) kanadın malzemesi itkiyi, enerjiyi ve süzülmeyi değiştirir: WingMaterials'taki terazi tablosu
+            var st = _kiwi.Stats;
+            float thrustMul = Antjam.Wings.WingStats.M(st.thrustMul), topMul = Antjam.Wings.WingStats.M(st.topSpeedMul);
+            float drainMul = Antjam.Wings.WingStats.M(st.drainMul), rechargeMul = Antjam.Wings.WingStats.M(st.rechargeMul);
+            float sinkMul = Antjam.Wings.WingStats.M(st.hoverSinkMul);
             Vector3 wind = _kiwi.Wind;
 
             // ---- hover: brake, then float
@@ -111,9 +116,9 @@ namespace Antjam.Moves
                     _body.AddForce(-flat / speed * Mathf.Min(_settings.hoverBrake, (speed - _settings.hoverSpeed) / dt), ForceMode.Acceleration);
                 // floating costs a little energy; with none left the kiwi still brakes but sinks faster
                 float before = Energy;
-                Energy = Mathf.Max(0f, Energy - dt * _settings.hoverDrain);
+                Energy = Mathf.Max(0f, Energy - dt * _settings.hoverDrain * drainMul);
                 if (before > 0f && Energy <= 0f) ExhaustedTimer = _settings.exhaustedLockSeconds;
-                float sink = Energy > 0f ? _settings.hoverSink : _settings.hoverSinkEmpty;
+                float sink = (Energy > 0f ? _settings.hoverSink : _settings.hoverSinkEmpty) * sinkMul;
                 // through the air it sinks at that speed and no faster; faster climbing than that is left alone
                 float sinking = -sink - air.y;
                 if (sinking > 0f) _body.AddForce(Vector3.up * Mathf.Min(_settings.hoverLift, sinking * 10f + 9.81f), ForceMode.Acceleration);
@@ -129,13 +134,13 @@ namespace Antjam.Moves
                 Vector3 direction = aim != null && aim.Active ? aim.AimDirection : transform.forward;
                 // less and less push as the speed towards the aim nears the top speed of flapping flight
                 float along = Vector3.Dot(velocity, direction);
-                float room = Mathf.Clamp01(1f - along / Mathf.Max(1f, _settings.thrustMaxSpeed));
-                _body.AddForce(direction * (_settings.thrustAccel * room), ForceMode.Acceleration);
+                float room = Mathf.Clamp01(1f - along / Mathf.Max(1f, _settings.thrustMaxSpeed * topMul));
+                _body.AddForce(direction * (_settings.thrustAccel * thrustMul * room), ForceMode.Acceleration);
                 // beating wings carry part of the weight, or a climb could never start
                 _body.AddForce(Vector3.up * (9.81f * _settings.thrustCarry * Mathf.Clamp01(room * 3f)), ForceMode.Acceleration);
 
                 float climb = Mathf.Max(0f, direction.y);
-                Energy -= dt * _settings.energyDrain * (1f + climb * _settings.energyClimbCost);
+                Energy -= dt * _settings.energyDrain * drainMul * (1f + climb * _settings.energyClimbCost);
                 if (Energy <= 0f) { Energy = 0f; _empty = true; ExhaustedTimer = _settings.exhaustedLockSeconds; }
 
                 // the first beat after a rest is the strong one
@@ -154,7 +159,7 @@ namespace Antjam.Moves
             if (!thrust && !Hovering)
             {
                 _beat = 0f;
-                float gain = _settings.energyRecharge;
+                float gain = _settings.energyRecharge * rechargeMul;
                 if (wind.y > 1.5f) gain *= _settings.energyUpdraftFactor;   // rising air carries the kiwi: it rests
                 if (!Exhausted) Energy = Mathf.Min(1f, Energy + dt * gain); // tükenince bir süre hiç dolmaz
             }

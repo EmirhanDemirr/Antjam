@@ -64,6 +64,96 @@ Seviyeler (olay dosyalarında, `Audio/Events/`): `pull_up` 0,62-0,70; `wing_dash
 geçer; dolum arttıkça iki oktav tırmanır, titreşimi hızlanır, üstünde yukarı süpüren bir hışırtı ve altında alçak bir kabarma
 vardır. Tam dolumda −16 dB RMS (patlama −9). `FlightAudioSettings` > moments > `sonicCharge` ile seviyesi ayarlanır.
 
+## Müzik, kiwi sesleri, buton (Fatih'in `VortexGameAudio/newaudios` klasöründen, 2 Ara 2026)
+
+Orijinaller değişmedi. Projeye kopyaları alındı: sesler `Audio/SFX/`, müzikler `Audio/Music/`.
+Oyun kodunda hiçbir şey çağrılmıyor; hepsi kendiliğinden bağlanıyor (`AdaptiveMusic`, `GameVoices`, `KiwiAudioBridge`).
+
+### Müzik: enerji seviyeleri (`AdaptiveMusic`)
+
+Bütün stem'ler 150 BPM, Do minör, 1,6 sn'lik ölçü. Set değişimi **çalan setin bir sonraki ölçü çizgisinde** olur
+(en çok 1,6 sn bekler): yeni set o örnekte başlar, eskisi 0,4 sn'de söner.
+
+| Seviye | Set (dosyalar) | Ne zaman |
+|---|---|---|
+| Menü | `menu_theme.mp3` (The Bird's Descent) | `MainMenu` sahnesi |
+| Zemin | `ground_theme.mp3` (203 sn, orman sesiyle açılır) | Baştaki düşüşten itibaren ve yerdeyken hep, kısık. Uçuşta duraklar, inişten sonra kaldığı yerden sürer. Her yeni koşuda baştan başlar |
+| 0 sakin | `first_*` (6 ölçü: synth_reverb, synth, bass, drums) | Yalnızca uçuştan inişte, 20 sn (`musicCooldownSeconds`); sonra zemin parçasına dönülür |
+| 1 uçuş | `high_a_*` ve `high_b_*` (16'şar ölçü: drums, bass, synth) | Kanatla 0,8 sn havada kalınca. İki set sırayla çalar: her girişte öbürü, ayrıca 2 turda bir değişir |
+| 2 doruk | `max_*` (8 ölçü: drums, bass) | Sonic dolumu %64'ü geçince, sonic burst, falcon strike, combo 3+. En az 12,8 sn (bir tur) çalar |
+
+- **Sakin setin katmanları kiwi'nin hareketine göre açılır:** dururken reverb'lü synth ve synth; yürürken bass ve davul.
+- **Yere inince** 3 sn sonra sakin sete, ondan 20 sn sonra zemin parçasına dönülür. Atölye ya da takas açılırsa doğrudan
+  zemin parçası çalar. `musicCooldownSeconds` 0 yapılırsa sakin set hiç çalmaz.
+- **Zemin parçası** menü müziğinden yaklaşık 9 dB kısıktır (`groundMusicGain` 0,45). Zemin parçası atanmazsa (boş) yerde
+  eskisi gibi sakin set çalar.
+- **Sonic burst ve strike anında** müzik kısa süre çekilir (%45, 1,2 sn'de geri gelir) ki vuruş duyulsun.
+- `max` setinde synth yok (kaynakta da yok). `high_b`'nin synth'i doruğa taşınabilir: `FlightAudioSettings` > Music Sets >
+  max > synth > gain (şimdi 0).
+- Combo ve kaya notaları Do minör pentatoniğe çekildi (`rockRootHz` 261,63).
+- Ayarlar `FlightAudioSettings` asset'inde, "Müzik setleri" başlığı altında (eşikler, bekleme süreleri, set ve stem seviyeleri).
+- Stem'ler projeye 16 bit olarak alındı (kaynak 24 bit; boyut 57 MB yerine 38 MB). Unity'de Vorbis, bellekte sıkıştırılmış.
+- Zorlamak için (test, sinematik): `FlightAudio.Mood = MusicMood.Peak;` (geri almak: `MusicMood.Auto`).
+
+### Kiwi sesleri (`GameVoices`, `KiwiAudioBridge`)
+
+| Ses (projede) | Kaynak | Nerede çalar |
+|---|---|---|
+| `kiwi_hurt_01..03` | `kiwi_like_hurt_voice_audio1..3` | Oyuncu: sert çarpma (9 m/s+), sersemleme, kanat kırılması, başka kiwi'ye çarpma. Koloni: yere sert inen kiwi, havada çarpışan iki kiwi (3B, yerinden) |
+| `kiwi_talk_01..04` | `kiwi_cute_talky1..4` | Oyuncunun yakınındaki koloni kiwileri ara sıra konuşur (3B); ilk karşılaşma; usta kiwi her yeni söz söylediğinde; takas açılınca ve takas olunca; koşarak havalanınca; strike, sonic burst ve combo 3+ sonrası sevinç; menüdeki kiwi 7-14 sn'de bir |
+| `kiwi_nam` | `kiwi_cutest_talky_like_eating_nam_nam_audio` | Oyuncu odun, hurda, saz toplayınca (gagayla); yakındaki boşta bir kiwi ara sıra gagalarken |
+| `ui_click` | `button_audio` | Oyundaki bütün ekran butonları (menü, ayarlar, duraklatma, takas, tezgâh) ve kaydırıcı bırakma |
+
+Sondaki sessizlikler kesildi. Perde her çalışta biraz değişir (konuşma −2..+2,5 yarım ton), böylece dört kayıt bir koloni gibi duyulur.
+Buton sesi için oyunun arayüz koduna dokunulmadı: basılan butonun bırakıldığı an yakalanıyor.
+
+## Atmosfer, yeni kanat sesleri, yeniden dengeleme (`newaudios/kanatsesleri`, 2 Ara 2026)
+
+Fatih'in dinleme notları üzerine: menüden sonra rüzgâr ve müzik birden yükseliyordu, rüzgâr zaman zaman öne geçiyordu.
+
+| Ses (projede) | Kaynak | Nerede çalar |
+|---|---|---|
+| `Music/ground_theme.mp3` | `anamenusonrası_forestatmosferlebaslayan_kısıksesliarkaplanmusic.mp3` | Zemin parçası (yukarıdaki tablo) |
+| `Ambience/forest_loop.wav` | `forestatmospher.wav` (512 sn'nin 264-356. saniyeleri, 88 sn, dikişsiz döngü, 16 bit) | Oyun sahnesinde hep arkada. Yerde tam; hızlandıkça %30'a, çukurun tepesine doğru %40'a iner |
+| `wing_flap_01..04` | `kanat_cırpma_sesi1..4` | Her kanat vuruşu (itki vuruşları, yerden havalanma). Sentez kanat sesinin yerine çalar |
+| `wing_flap_strong` | `hafif_guclu_kanat_cırpma_sesi5` | Güçlü vuruş: oyuncunun kendi kanat çırpışı (Space) |
+
+- **Çukurun uğultusu** (sentez, dosya yok): Do ve Sol üzerinde iki alçak rezonans, uzak bir inilti, boğuk hava. Yerde tam,
+  uçarken yarıya iner. `FlightAudioSettings` > synth > `pit` (0 = kapalı).
+- **Giriş düşüşü:** sahne açılınca rüzgâr 2 sn'de gelir ve düşüş boyunca %60'ta tutulur (`introWindGain`). Ölçüm: düşüşte
+  rüzgâr eskiden yaklaşık −17 dB, şimdi −31 dB.
+- **Rüzgâr:** genel seviye 0,8 > 0,6; hava akışı daha geç ve daha boğuk açılır (üst sınır 3800 > 2800 Hz), ıslık %60,
+  sağanak dalgalanması 0,75 > 0,5. Uçuşta rüzgâr müziğin 5-10 dB altında kalır (eskiden hızlıyken müzikle aynı seviyedeydi).
+- **Müzik:** genel seviye 0,8 > 0,62 (yaklaşık −2 dB).
+- Kanat kayıtlarının başındaki yavaş giriş ve sondaki boşluk kısaltıldı (vuruşun tepe noktası 150-200 ms'de).
+  Orijinaller değişmedi.
+- Kurulum aracı (`Tools > Fatih > Ses Kurulumu`) artık `Audio/Ambience` klasörünü de tarar.
+
+## İkinci dinleme turu (2 Ara 2026, sabah)
+
+Fatih'in notları üzerine değişenler. Yukarıdaki bölümlerde bununla çelişen yer varsa burası geçerlidir.
+
+- **Menüden oyuna:** menü müziği Play'den sonra kesilmez; düşüş boyunca söner (`menuFallFadeSeconds` 4,5), suya düşünce
+  kalanı 0,8 sn'de biter. Sonrasında **yerde müzik yok**, yalnızca orman, çukur uğultusu ve rüzgâr.
+- **Zemin parçası kapalı** (`groundMusicGain` 0). Projedeki `ground_theme.mp3` artık Fatih'in "final" sürümü
+  (`..._amafinalbunudene.mp3`); açmak için `groundMusicGain` > 0 yapmak yeter (0,45 önceki seviyeydi).
+- **Uçuş müziği kademeli girer:** set 3 sn'de açılır ve önce yalnızca synth çalar; bass 4-6. saniyede, davul 9-12. saniyede
+  girer (`musicBuildSeconds` 16; hızlı uçuş ve sonic dolumu bunu hızlandırır). Stem'lerin `from`/`to` değerleri uçuş
+  setlerinde bu "kuruluş" değerine bakar.
+- **Uçuş ve doruk setleri** bir tık kısıldı (set `gain` 0,85, yaklaşık −1,5 dB).
+- **Art arda dalış:** doruk seti en çok 25,6 sn (iki tur) çalar, sonra en az 6,4 sn uçuş setine dönülür
+  (`musicPeakMaxSeconds`, `musicPeakRestSeconds`). Ayrıca doruk setinin her ikinci turunda üstüne `first_synth` girer
+  (stem `pass` = 2). `max` bası baştan sona Do'da kaldığı için `first` setinin synth'i ona uyar; `high_b` synth'i
+  Do-Do-Mi♭-Fa yürüdüğü için kullanılmadı.
+- **Suya düşme:** `splash.wav` (kaynak `waterfallsplash_audio.wav`, 11 kHz / 8 bit, olduğu gibi). Yalnızca gerçek düşüşte
+  (9 m/s üstü) çalar; suda kıpırdanma ve Space sıçraması küçük sentez sıçramasında kalır.
+- **Kiwiler:** koloni 2,5-6 sn'de bir konuşur (önceden 4-9), menzil 28 m, seviyeler yaklaşık +2 dB.
+- **Combo notası** kısıldı (`moments.comboNote` 0,55, yaklaşık −5 dB).
+- **Sonic sonrası sub:** kayıt 0,6 > 0,75; üstüne aynı kayıttan üretilmiş üst harmonik katmanı (`sonic_sub_edge.wav`,
+  90 Hz-1,4 kHz: küçük hoparlörde de duyulsun diye); sentez patlaması sub varken %25'e indi; sub patlamadan 0,1 sn sonra
+  başlar; müzik %70 çekilir ve 1,8 sn'de döner. Ölçüm: patlama anı tepe −1 dB (tavana vurmuyor), sub 2 sn boyunca −5 dB.
+  Daha yükseği çıkışı kırptığı için bu seviyede bırakıldı.
+
 ## Geliştiriciler için: bağlamak 3 satır
 
 Prototipteki `KiwiController` için gerekmez (köprü yapıyor). Başka bir uçan nesne, yeni bir kontrolcü ya da
@@ -191,3 +281,25 @@ yeniden kurulma 22 m/s. Uçuş dengesi değişirse `FlightAudioSettings`'ten aya
 Henüz kulakla ayarlanmadı; seviyeler ölçümle dengelendi. Klavyeyle gerçek bir oynanışta denenmedi.
 Falcon strike, boost (rüzgâr halkası) ve combo artık oyunda: `docs/MOVES.md`.
 Projede henüz ses dosyası yok: müziğin tamamı ve istenirse seslerin kayıt sürümleri bekleniyor.
+
+## Düşen kiwilerin ıslığı: "viuuu" (2 Ara 2026)
+
+Fatih'in iki kaydı (`kiwi_say_viuuuu1/2.wav`) projeye `Audio/SFX/kiwi_viu_01/02.wav` olarak kopyalandı (sondaki 0,4 sn
+sessizlik kesildi, 1,62 sn; asıllar değişmedi). Olay: `kiwi_viu`. Acı sesi değil (o `kiwi_hurt`, inişte); hızla inen küçük
+bir şeyin sesi.
+
+- **Kim çalar:** koloninin düşen kiwileri (`KiwiNPC.State.Falling`) ve yanan meteor kiwiler (`MeteorKiwi`). Onların koduna
+  dokunulmadı: `FallWhistles` (`GameVoices` ile birlikte kendiliğinden başlar) sahneyi izler.
+- **Ne zaman:** kiwi dinleyene en yakın geçeceği andan (koloni kiwisinde: inişinden) yaklaşık 0,9 sn önce, o an 70 m içinde
+  olacaksa. Her düşüşte en çok bir kez; iki ıslık arasında en az 1,5 sn; aynı anda en çok 3 ses. Meteorlar 4-8 sn'de bir
+  düştüğü için yalnızca yarısı çalar. Giriş düşüşünde de açıktır.
+- **Doppler:** ses kiwiyi takip eder; perdesi ikisinin yaklaşma hızına göre, gerçeğin 2,5 katı abartıyla kayar. Unity'nin
+  kendi doppler'ı kullanılmıyor (kamera kesmelerinde perde zıplamasın diye), `FallWhistles` kendisi hesaplar.
+- **İniş:** inen kiwinin ıslığı 0,12 sn'de kesilir, iniş sesi devralır.
+- **Ayarlar** (`FlightAudioSettings` > "Düşen kiwilerin ıslığı"): `fallWhistle`, `fallWhistleVolume` (0,65), `fallWhistleRange`,
+  `fallWhistleLead`, `fallWhistleDoppler` (0 = perde kaymaz), `fallWhistleMeteorChance` (0,5), `fallWhistleMinGap`.
+
+**Ölçüm (Play modu, `Main`):** yerde 25 sn'de 4 ıslık, perde 1,13-1,19'dan 1,00'a iner (meteor yere yakın söner, geri
+uzaklaşmaz). 110 m'de süzülürken yanından geçen meteor: 1,27'den 0,85'e. Düşürülen üç koloni kiwisinde ıslık inişten 1,0 sn
+önce başladı, inişten 0,4 sn sonra ses yoktu. Islık anında çıkış tepesi -7 ile -18 dB arası. Kulakla dinlenmedi; sıklık ve
+seviye tahmin, fazla gelirse `fallWhistleMeteorChance` ve `fallWhistleVolume` düşürülür.
