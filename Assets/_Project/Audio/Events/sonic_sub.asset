@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: GameAudio.Runtime::GameAudioToolkit.AudioEvent
   clips:
   - {fileID: 8300000, guid: e9192add0c6cc4da093d83dafdf8a68b, type: 3}
-  volumeMin: 0.6
-  volumeMax: 0.6
+  volumeMin: 0.75
+  volumeMax: 0.75
   pitchMinSemitones: 0
   pitchMaxSemitones: 0
   spatialBlend: 0

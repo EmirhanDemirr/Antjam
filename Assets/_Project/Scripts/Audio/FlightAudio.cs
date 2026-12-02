@@ -27,6 +27,8 @@ namespace Antjam.Audio
     {
         public const string WingOpen = "wing_open", WingClose = "wing_close", WingStall = "wing_stall",
             WingCrack = "wing_crack", WingBreak = "wing_break", WingFlap = "wing_flap";
+        /// <summary>The stronger wing beat: the player's own flap (Space), a wall jump. Falls back to wing_flap.</summary>
+        public const string WingFlapStrong = "wing_flap_strong";
         public const string KiwiLand = "kiwi_land", KiwiStep = "kiwi_step", KiwiHit = "kiwi_hit",
             KiwiHappy = "kiwi_happy", KiwiScared = "kiwi_scared", KiwiEffort = "kiwi_effort";
         public const string CraftOpen = "craft_open", CraftClose = "craft_close", CraftPointGrab = "craft_point_grab",
@@ -42,6 +44,15 @@ namespace Antjam.Audio
         public const string WingDash = "wing_dash";
         /// <summary>The deep body after a sonic burst or a strike.</summary>
         public const string SonicSub = "sonic_sub";
+        /// <summary>The overtones of that sub (made from the same recording): what small speakers can play of it.</summary>
+        public const string SonicSubEdge = "sonic_sub_edge";
+        // the kiwis' voices (recordings; several takes of one voice are numbered: kiwi_talk_01, kiwi_talk_02 ...)
+        /// <summary>A hurt squeak: hits, stuns, broken wings, kiwis bumping into each other.</summary>
+        public const string KiwiHurt = "kiwi_hurt";
+        /// <summary>A short cute chirp: kiwis chatting, greeting, trading, the player's own joy.</summary>
+        public const string KiwiTalk = "kiwi_talk";
+        /// <summary>Nam nam: the beak at work, gathering wood, scrap and reeds; kiwis pecking.</summary>
+        public const string KiwiNam = "kiwi_nam";
     }
 
     /// <summary>
@@ -79,6 +90,8 @@ namespace Antjam.Audio
         internal static float Wood = 0.34f, Metal = 0.33f, Fabric = 0.33f, Damage;
         internal static float BottomY, TopY = 100f;
         internal static bool HasAltitudeRange, Crafting, MusicWanted;
+        /// <summary>The fall at the start of a run: the wind is held back, the calm music plays.</summary>
+        internal static bool Intro;
         internal static float PendingFlap;
         internal static float SonicCharge;
         /// <summary>True once the game drives these itself; the bridge's own guesses then stay out of the way.</summary>
@@ -99,6 +112,19 @@ namespace Antjam.Audio
         public static int SonicBurstCount { get; private set; }
         public static int NearMissCount { get; private set; }
         public static int ImpactCount { get; private set; }
+        public static int StrikeCount { get; private set; }
+        public static int HurtCount { get; private set; }
+        public static int TalkCount { get; private set; }
+        public static int NamCount { get; private set; }
+        public static int ClickCount { get; private set; }
+        /// <summary>Recorded wing beats played so far: ordinary ones and strong ones.</summary>
+        public static int FlapSoundCount { get; private set; }
+        public static int StrongFlapSoundCount { get; private set; }
+        /// <summary>True while the player has a wing (SetWing was called and ClearWing was not).</summary>
+        public static bool HasWing => Wood + Metal + Fabric > 0.001f;
+        /// <summary>Forces a music level (cutscenes, tests). Auto: the game state decides.</summary>
+        public static MusicMood Mood = MusicMood.Auto;
+        static float s_hurtTime = -100f, s_talkTime = -100f, s_namTime = -100f, s_clickTime = -100f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -110,6 +136,9 @@ namespace Antjam.Audio
             BottomY = 0f; TopY = 100f; HasAltitudeRange = false; Crafting = false; MusicWanted = false; PendingFlap = 0f; SonicCharge = 0f; SonicByGame = NearMissByGame = false;
             Combo01 = 0f; ComboStep = 0; SonicBurstCount = NearMissCount = ImpactCount = 0; WingLoad = 0f; s_reportGameTime = -100f; s_impactTime = -100f; s_impactPower = 0f; s_subTime = -100f; s_dashTime = -100f;
             Speed01 = Vortex01 = Altitude01 = 0f; ReportCount = 0;
+            StrikeCount = HurtCount = TalkCount = NamCount = ClickCount = 0; Mood = MusicMood.Auto;
+            FlapSoundCount = StrongFlapSoundCount = 0; Intro = false; s_subDue = -1f;
+            s_hurtTime = s_talkTime = s_namTime = s_clickTime = -100f;
         }
 
         /// <summary>The player's flight state. Call once per physics step (or per frame).</summary>
@@ -155,11 +184,18 @@ namespace Antjam.Audio
         /// <summary>At the crafting table (or in a menu): the wind steps back, the crafting music layer comes in.</summary>
         public static void SetCrafting(bool on) { Crafting = on; }
 
-        /// <summary>One wing beat. strength 0..1.5.</summary>
+        /// <summary>The fall at the start of a run is on (the wind is held back) or over.</summary>
+        public static void SetIntro(bool on) { Intro = on; }
+
+        /// <summary>One wing beat. strength 0..1.5: from 0.95 up it is the strong recording, below that one of
+        /// the ordinary ones, quieter the weaker the beat.</summary>
         public static void Flap(float strength = 1f)
         {
-            PendingFlap = Mathf.Max(PendingFlap, Mathf.Clamp(strength, 0.05f, 1.5f));
-            Play(Sfx.WingFlap);
+            strength = Mathf.Clamp(strength, 0.05f, 1.5f);
+            PendingFlap = Mathf.Max(PendingFlap, strength);
+            float volume = Mathf.Clamp01(0.45f + 0.55f * strength);
+            if (strength >= 0.95f && Has(Sfx.WingFlapStrong)) { StrongFlapSoundCount++; Play(Sfx.WingFlapStrong, volume); }
+            else if (Has(Sfx.WingFlap)) { FlapSoundCount++; Play(Sfx.WingFlap, volume); }
         }
 
         // ---------------------------------------------------------------- the big moments
@@ -184,7 +220,7 @@ namespace Antjam.Audio
             if (director != null && director.Synth != null) director.Synth.Duck(settings.sonicDuck, settings.sonicDuckSeconds);
             // with the recorded sub under it the synthesized boom steps back a little: one low end, not two
             bool sub = Sub(1f);
-            PlayMoment(Moment.SonicBurst, Sfx.SonicBurst, power * (sub ? 0.75f : 1f));
+            PlayMoment(Moment.SonicBurst, Sfx.SonicBurst, power * (sub ? 0.25f : 1f));
         }
 
         static float s_subTime = -100f, s_dashTime = -100f;
@@ -195,8 +231,21 @@ namespace Antjam.Audio
             if (!Has(Sfx.SonicSub)) return false;
             if (Time.unscaledTime - s_subTime < 1.2f) return true;
             s_subTime = Time.unscaledTime;
-            Play(Sfx.SonicSub, volume);
+            // a moment after the crack, so the two do not pile up on the same instant (the output has a ceiling)
+            s_subDue = Time.unscaledTime + SubDelay; s_subVolume = volume;
             return true;
+        }
+
+        const float SubDelay = 0.1f;
+        static float s_subDue = -1f, s_subVolume;
+
+        /// <summary>Called by the director every frame: plays what was put off for a moment.</summary>
+        internal static void Tick()
+        {
+            if (s_subDue < 0f || Time.unscaledTime < s_subDue) return;
+            s_subDue = -1f;
+            Play(Sfx.SonicSub, s_subVolume);
+            Play(Sfx.SonicSubEdge, s_subVolume);
         }
 
         /// <summary>A strong wing beat (take-off, the start of thrust). Only heard once the recording is there.</summary>
@@ -210,8 +259,9 @@ namespace Antjam.Audio
         /// <summary>The dive attack leaving: the air being cut. power 0..1 from the dive speed.</summary>
         public static void FalconStrike(float power = 1f)
         {
+            StrikeCount++;
             PlayMoment(Moment.FalconStrike, Sfx.FalconStrike, power);
-            Sub(0.45f + 0.2f * Mathf.Clamp01(power));
+            Sub(0.6f + 0.25f * Mathf.Clamp01(power));
         }
 
         /// <summary>Pulling out of a dive: squeezed air under the wing, the wing answering.</summary>
@@ -252,8 +302,14 @@ namespace Antjam.Audio
 
         /// <summary>The wing gave way.</summary>
         public static void WingBreak() { PlayMoment(Moment.WingBreak, Sfx.WingBreak, 1f); }
-        /// <summary>Into the water. power 0..1 from the speed.</summary>
-        public static void Splash(float power = 1f) { PlayMoment(Moment.Splash, Sfx.Splash, power); }
+        /// <summary>Into the water. power 0..1 from the speed. small: a stroke in the water, not a fall into it
+        /// (the synthesized splash only, the recording is kept for the real thing).</summary>
+        public static void Splash(float power = 1f, bool small = false)
+        {
+            if (!small) { PlayMoment(Moment.Splash, Sfx.Splash, power); return; }
+            var director = FlightAudioDirector.Instance;
+            if (director != null && director.Moments != null) director.Moments.Trigger(Moment.Splash, Mathf.Clamp(power, 0f, 1.5f) * SfxVolume, 0f, 0f);
+        }
         /// <summary>Feet on the ground. power 0..1 from the falling speed.</summary>
         public static void Land(float power = 0.5f) { PlayMoment(Moment.Land, Sfx.KiwiLand, power); }
 
@@ -270,6 +326,49 @@ namespace Antjam.Audio
             if (recorded && FlightAudioSettings.Get().recordingsReplaceSynth) return;
             var director = FlightAudioDirector.Instance;
             if (director != null && director.Moments != null) director.Moments.Trigger(moment, power * SfxVolume, side, hz);
+        }
+
+        /// <summary>A kiwi is hurt (the player or another one): a squeak at that place. At most one every 0.35 s.</summary>
+        public static bool Hurt(Vector3 position, float volume = 1f)
+        {
+            float now = Time.unscaledTime;
+            if (now - s_hurtTime < 0.35f || !Has(Sfx.KiwiHurt)) return false;
+            s_hurtTime = now; s_talkTime = now;   // no happy chirp on top of a squeak
+            HurtCount++;
+            Play(Sfx.KiwiHurt, position, volume);
+            return true;
+        }
+
+        /// <summary>A kiwi says something short and cute at that place. minGap: seconds since the last voice.</summary>
+        public static bool Talk(Vector3 position, float volume = 1f, float minGap = 0.3f)
+        {
+            float now = Time.unscaledTime;
+            if (now - s_talkTime < minGap || !Has(Sfx.KiwiTalk)) return false;
+            s_talkTime = now;
+            TalkCount++;
+            Play(Sfx.KiwiTalk, position, volume);
+            return true;
+        }
+
+        /// <summary>Nam nam: a beak at work at that place (gathering, pecking).</summary>
+        public static bool Nam(Vector3 position, float volume = 1f)
+        {
+            float now = Time.unscaledTime;
+            if (now - s_namTime < 0.4f || !Has(Sfx.KiwiNam)) return false;
+            s_namTime = now; s_talkTime = now;
+            NamCount++;
+            Play(Sfx.KiwiNam, position, volume);
+            return true;
+        }
+
+        /// <summary>A button was pressed.</summary>
+        public static void UiClick()
+        {
+            float now = Time.unscaledTime;
+            if (now - s_clickTime < 0.06f) return;
+            s_clickTime = now;
+            ClickCount++;
+            Play(Sfx.UiClick);
         }
 
         /// <summary>Starts the adaptive music (it also starts by itself with the first Report).</summary>

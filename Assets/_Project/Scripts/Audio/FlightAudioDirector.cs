@@ -4,7 +4,7 @@ namespace Antjam.Audio
 {
     /// <summary>
     /// Turns what the game reports through FlightAudio into sound: runs the wind synth, the recorded loops that
-    /// replace synth layers, and the adaptive music stems.
+    /// replace synth layers, the forest behind everything, and the adaptive music stems.
     /// Starts by itself in every scene and survives scene changes; nothing has to be placed in a scene.
     /// </summary>
     [DefaultExecutionOrder(900)]
@@ -32,6 +32,10 @@ namespace Antjam.Audio
         /// <summary>Volume (0..1) each music layer is at right now.</summary>
         public float[] MusicLevels => _musicLevels;
         public bool MusicPlaying => _musicStarted;
+        /// <summary>0..1: how much of the forest loop is heard right now (before its gain).</summary>
+        public float ForestLevel => _forestLevel;
+        /// <summary>0..1: the wind's own fade (0 when a scene has just opened, held low during the intro fall).</summary>
+        public float WindEase => _windEase;
 
         FlightAudioSettings _settings;
         WindSynthHost _host;
@@ -42,6 +46,9 @@ namespace Antjam.Audio
         AudioSource[] _musicSources;
         float[] _musicLevels = new float[0];
         bool _musicStarted;
+        AudioSource _forest;
+        float _forestLevel, _windEase;
+        UnityEngine.SceneManagement.Scene _scene;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Instance = null; }
@@ -74,6 +81,20 @@ namespace Antjam.Audio
 
             BuildLoops();
             BuildMusic();
+
+            if (_settings.forestLoop != null)
+            {
+                var forestObject = new GameObject("Forest");
+                forestObject.transform.SetParent(transform, false);
+                _forest = forestObject.AddComponent<AudioSource>();
+                _forest.clip = _settings.forestLoop; _forest.loop = true; _forest.spatialBlend = 0f; _forest.playOnAwake = false;
+                _forest.volume = 0f; _forest.priority = 20; _forest.bypassReverbZones = true; _forest.dopplerLevel = 0f;
+            }
+
+            // the energy levels of the music (menu, calm, flight, peak)
+            var musicObject = new GameObject("Music");
+            musicObject.transform.SetParent(transform, false);
+            musicObject.AddComponent<AdaptiveMusic>();
         }
 
         static AudioClip s_silent;
@@ -124,9 +145,15 @@ namespace Antjam.Audio
         {
             float dt = Mathf.Max(1e-4f, Time.unscaledDeltaTime);
             var s = _settings;
+            FlightAudio.Tick();
             var p = new WindSynthCore.Params { open = 1f };
             bool fresh = FlightAudio.HasReport && Time.unscaledTime - FlightAudio.ReportTime < 0.5f;
             float altitude = 0f;
+
+            // a scene has just opened: the wind comes in, it is not simply there
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (scene != _scene) { _scene = scene; _windEase = 0f; }
+            float forest = 0f;
 
             if (fresh)
             {
@@ -151,6 +178,11 @@ namespace Antjam.Audio
                     p.load = 0f;
                 }
                 altitude = FlightAudio.HasAltitudeRange ? Mathf.InverseLerp(FlightAudio.BottomY, FlightAudio.TopY, st.position.y) : 0f;
+
+                // the place itself: the forest at the bottom of the pit, and the pit's own hollow sound.
+                // Both step back as the air on the kiwi takes over, the forest also on the way up.
+                forest = st.grounded ? 1f : Mathf.Lerp(1f, s.forestAtFullSpeed, p.speed) * Mathf.Lerp(1f, s.forestAtTop, altitude);
+                p.pit = st.grounded ? 1f : Mathf.Lerp(0.9f, 0.5f, p.speed);
                 if (!FlightAudio.MusicWanted && !_musicStarted) FlightAudio.MusicWanted = true;
             }
             else
@@ -171,8 +203,19 @@ namespace Antjam.Audio
             var core = _host.Core;
             core.Tuning = s.synth;
             core.Target = p;
-            core.OutputGain = s.windVolume * FlightAudio.WindVolume;
+            _windEase = Mathf.MoveTowards(_windEase, FlightAudio.Intro ? s.introWindGain : 1f, dt / Mathf.Max(0.1f, s.windEaseSeconds));
+            core.OutputGain = s.windVolume * FlightAudio.WindVolume * _windEase;
             if (FlightAudio.PendingFlap > 0f) { core.Flap(FlightAudio.PendingFlap); FlightAudio.PendingFlap = 0f; }
+
+            if (_forest != null)
+            {
+                if (FlightAudio.Override.HasValue) forest = p.pit;
+                _forestLevel = Mathf.MoveTowards(_forestLevel, forest * Mathf.Lerp(1f, 0.7f, p.focus), dt / 1.5f);
+                float volume = _forestLevel * s.forestGain * FlightAudio.WindVolume;
+                if (volume > 0.0005f && !_forest.isPlaying) _forest.Play();
+                else if (volume <= 0.0005f && _forest.isPlaying) _forest.Pause();
+                _forest.volume = Mathf.Clamp01(volume);
+            }
 
             var moments = _host.Moments;
             moments.Tuning = s.moments;
@@ -187,6 +230,8 @@ namespace Antjam.Audio
         {
             var loops = _settings.loops;
             for (int i = 0; i < core.Mute.Length; i++) core.Mute[i] = false;
+            // recorded wing beats: the synth keeps the wing's answer (a ping, a creak) but not its own whoosh
+            if (_settings.recordingsReplaceSynth && FlightAudio.Has(Sfx.WingFlap)) core.Mute[(int)WindLayer.Flap] = true;
             if (loops == null) return;
             float focus = Mathf.Lerp(1f, _settings.synth.focusGain, p.focus);
             for (int i = 0; i < loops.Length && i < _loopSources.Length; i++)
