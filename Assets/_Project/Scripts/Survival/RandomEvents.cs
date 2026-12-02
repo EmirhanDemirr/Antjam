@@ -38,6 +38,8 @@ namespace Antjam.Survival
             new GameEvent { title = "RÜZGÂR DİNDİ", subtitle = "Akımlar zayıfladı. Yerde iş yapmak için iyi bir an.", run = e => e.Calm() },
         };
 
+        const int DanceIndex = 3;   // Events içindeki "KİWİ DANS PARTİSİ"
+
         public static RandomEvents Create(KiwiColony colony, ResourceField resources, Action<string, string> announce)
         {
             var go = new GameObject("RandomEvents");
@@ -52,6 +54,14 @@ namespace Antjam.Survival
 
         void Update()
         {
+            // F3: kiwi dans partisi hemen, her zaman (başka bir olay sürse bile; olay sırasını bozmaz)
+            if (Input.GetKeyDown(KeyCode.F3))
+            {
+                var ev = Events[DanceIndex];
+                announce?.Invoke(ev.title, ev.subtitle);
+                if (colony != null) colony.DanceParty(10f);
+                else Debug.LogWarning("[RandomEvents] F3: koloni yok, dans başlatılamadı.");
+            }
             if (running || Time.time < nextAt) return;
             int i;
             do i = UnityEngine.Random.Range(0, Events.Length); while (i == lastIndex && Events.Length > 1);

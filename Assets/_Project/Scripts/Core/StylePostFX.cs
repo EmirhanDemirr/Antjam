@@ -62,8 +62,8 @@ namespace Antjam.Core
 
         void Update()
         {
-            // F3: filtreyi aç/kapa (karşılaştırma için). F2 Fatih'in fare/klavye uçuş geçişi.
-            if (Input.GetKeyDown(KeyCode.F3)) selectiveRed = !selectiveRed;
+            // F9: filtreyi aç/kapa (karşılaştırma için; F3 artık kiwi dans partisi). F2 Fatih'in fare/klavye uçuş geçişi.
+            if (Input.GetKeyDown(KeyCode.F9)) selectiveRed = !selectiveRed;
         }
 
         void OnDisable()

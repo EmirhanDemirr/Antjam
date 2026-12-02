@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Antjam.Core
 {
     /// <summary>
-    /// Oyun içi ışık ayar paneli (F6): güneşin yönü/yüksekliği, gücü, sıcaklığı, boyutu (gölge yumuşaklığı),
+    /// Oyun içi ışık ayar paneli (F8): güneşin yönü/yüksekliği, gücü, sıcaklığı, boyutu (gölge yumuşaklığı),
     /// gölge koyuluğu, ortam ışığı, god rays ve görüntü yumuşaklığı. Değişiklik anında uygulanır ve kaydedilir
     /// (menü ↔ oyun ve sonraki açılışlarda korunur). "Değerleri kopyala" ayarları panoya alır.
     /// LookPresets ile birlikte çalışır (Numpad 1-8 görünümleri bu ayarların üstüne uygulanır).
@@ -33,7 +33,7 @@ namespace Antjam.Core
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F6))
+            if (Input.GetKeyDown(KeyCode.F8))   // F6 artık en üst checkpoint (DevCheats)
             {
                 open = !open;
                 if (open) { prevLock = Cursor.lockState; prevVisible = Cursor.visible; }
@@ -114,7 +114,7 @@ namespace Antjam.Core
             UIKit.Round(r, new Color(0.03f, 0.03f, 0.03f, 0.9f), 18);
             UIKit.Rect(new Rect(r.x + 24, r.y + 62, 60, 4), UIKit.KiwiRed);
             UIKit.Print(new Rect(r.x + 24, r.y + 14, 400, 46), "IŞIK", new GUIStyle(UIKit.Title) { fontSize = 34 }, Color.white, false);
-            UIKit.Print(new Rect(r.x + 200, r.y + 22, 300, 30), "F6 kapat · anında uygulanır", new GUIStyle(UIKit.Small) { alignment = TextAnchor.MiddleRight }, new Color(1, 1, 1, 0.55f), false);
+            UIKit.Print(new Rect(r.x + 200, r.y + 22, 300, 30), "F8 kapat · anında uygulanır", new GUIStyle(UIKit.Small) { alignment = TextAnchor.MiddleRight }, new Color(1, 1, 1, 0.55f), false);
 
             float y = r.y + 84;
             bool changed = false;

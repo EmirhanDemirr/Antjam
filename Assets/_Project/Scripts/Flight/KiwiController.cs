@@ -133,6 +133,8 @@ namespace Antjam.Flight
 
         /// <summary>Kamera her kare yazar. Doluysa yerde/suda hareket kameraya göre olur (W = kameranın baktığı yön).</summary>
         public float? CameraYaw { get; set; }
+        /// <summary>Geliştirici hilesi (F5, DevCheats): kanat hasar almaz, çırpma hakkı azalmaz.</summary>
+        public static bool UnlimitedWings = false;
         public WingDesign Design { get; private set; }
         public WingStats Stats { get; private set; }
         public bool HasWings => Design != null && !WingsBroken;
@@ -747,7 +749,7 @@ namespace Antjam.Flight
                 {
                     Vector3 flapDir = (up * 0.85f + fwd * 0.35f).normalized;
                     rb.AddForce(flapDir * Stats.flapImpulse, ForceMode.Impulse);
-                    Flaps -= 1f;
+                    if (!UnlimitedWings) Flaps -= 1f;
                     flapCooldownTimer = flapCooldown;
                     if (wingRig != null) wingRig.TriggerFlap();
                     Boosted?.Invoke(flapDir, Stats.flapImpulse / 14f);
@@ -770,6 +772,7 @@ namespace Antjam.Flight
         void Damage(float amount)
         {
             if (amount > 0.5f) RaiseHurt(Mathf.InverseLerp(0f, 40f, amount) * 0.6f + 0.4f);
+            if (UnlimitedWings) return;
             if (Design == null || WingsBroken) return;
             WingHP -= amount;
             if (WingHP <= 0f)

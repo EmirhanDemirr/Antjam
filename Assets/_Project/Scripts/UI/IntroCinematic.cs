@@ -11,12 +11,13 @@ namespace Antjam.UI
     /// zamanına göre ilerletilir, bu yüzden görüntü ilk andan son kareye kadar sese bağlıdır ve kayamaz.
     /// Ses videodan uzunsa video bitince ekran kararır ve ses bitene kadar siyah kalır; sonra menü açılır.
     /// Sahneye ve MainMenu koduna dokunmaz: kendini çalışma anında kurar, menüyü o süre boyunca bekletir.
+    /// Başlamadan önce simsiyah ekranda "Press "Space" to Play" yazar; animasyon Space (ya da Enter) ile başlar.
     /// Geçmek için: Space, Enter ya da Esc.
     /// </summary>
     [DefaultExecutionOrder(2000)]
     public class IntroCinematic : MonoBehaviour
     {
-        public enum Step { Preparing, Playing, Loading, Out }
+        public enum Step { Preparing, Waiting, Playing, Loading, Out }
 
         const string VideoPath = "Intro/intro_video";
         const string AudioPath = "Intro/intro_audio";
@@ -46,6 +47,9 @@ namespace Antjam.UI
         float _black = 1f, _wait, _played, _hintUntil, _gain = 1f, _askedAt;
         long _asked = -1;
         bool _videoEnded, _failed, _skip, _reloading, _free;
+        // (Emirhan) animasyon siyah ekranda "Press "Space" to Play" ile başlar; Space hazırlık sırasında basılırsa hazır olunca başlar
+        bool _startAsked;
+        static bool StartKey => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Instance = null; Offered = false; }
@@ -130,6 +134,7 @@ namespace Antjam.UI
             {
                 case Step.Preparing:
                     _wait += dt;
+                    if (StartKey) _startAsked = true;
                     if (_failed || _wait > PrepareTimeout) { Finish(); break; }
                     if (_audio.clip != null && _audio.clip.loadState == AudioDataLoadState.Failed)
                     {
@@ -137,7 +142,13 @@ namespace Antjam.UI
                         _audio.clip = null;
                     }
                     bool soundReady = _audio.clip == null || _audio.clip.loadState == AudioDataLoadState.Loaded;
-                    if (_video.isPrepared && soundReady)
+                    if (_video.isPrepared && soundReady) Phase = Step.Waiting;
+                    break;
+
+                case Step.Waiting:
+                    if (_failed) { Finish(); break; }
+                    if (StartKey) _startAsked = true;
+                    if (_startAsked)
                     {
                         // the sound starts and the picture follows its clock frame by frame (see Follow)
                         _audio.volume = SettingsMenu.Master;
@@ -253,6 +264,7 @@ namespace Antjam.UI
                     GUI.color = new Color(light, light, light, 1f);
                     GUI.DrawTexture(screen, frame, ScaleMode.ScaleToFit, false);
                 }
+                if (Phase == Step.Preparing || Phase == Step.Waiting) DrawPressSpace();
                 if (Phase == Step.Playing && !_skip && Time.unscaledTime < _hintUntil)
                 {
                     GUI.color = new Color(1f, 1f, 1f, 0.55f);
@@ -262,6 +274,27 @@ namespace Antjam.UI
             }
             GUI.color = color;
             GUI.matrix = matrix;
+        }
+
+        GUIStyle _pressStyle;
+
+        /// <summary>Simsiyah ekranda ortada kalın, yavaşça nefes alan "Press "Space" to Play".</summary>
+        void DrawPressSpace()
+        {
+            var m = GUI.matrix;
+            UIKit.Begin();   // 1920x1080 referans
+            if (_pressStyle == null)
+                _pressStyle = new GUIStyle(UIKit.Huge) { fontSize = 72, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            float t = Time.unscaledTime;
+            float breathe = 0.6f + 0.4f * (0.5f + 0.5f * Mathf.Sin(t * 2.6f));
+            float a = _startAsked ? 1f : breathe;
+            var r = new Rect(0f, UIKit.RefH * 0.5f - 60f, UIKit.RefW, 120f);
+            // siyah ekran GUI.color = siyah ile çizildi; sıfırlanmazsa yazı da siyaha boyanır
+            var c = GUI.color;
+            GUI.color = Color.white;
+            UIKit.Print(r, "Press \"Space\" to Play", _pressStyle, new Color(1f, 1f, 1f, a), false);
+            GUI.color = c;
+            GUI.matrix = m;
         }
     }
 }

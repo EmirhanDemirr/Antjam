@@ -7,7 +7,7 @@ namespace Antjam.Core
     /// "Boyalı / cartoony" görüntü filtresi: fırça lekesi (Kuwahara), kademeli yumuşak ışık, soğuk gölge,
     /// renkli kontur, uzaklarda mavi hava perspektifi, kâğıt dokusu, renk düzeni. Önce god rays (gökyüzünden süzülen
     /// ışın demetleri) eklenir, sonra filtre uygulanır. Her sahnede ana kameraya kendiliğinden eklenir.
-    /// F5: filtreyi aç/kapa (god rays kalır). Görünüm ön ayarları: LookPresets (Numpad 1-8).
+    /// F7: filtreyi aç/kapa (god rays kalır). Görünüm ön ayarları: LookPresets (Numpad 1-8).
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class PainterlyPostFX : MonoBehaviour
@@ -81,7 +81,7 @@ namespace Antjam.Core
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F5)) effect = !effect;
+            if (Input.GetKeyDown(KeyCode.F7)) effect = !effect;   // F5 artık sınırsız kanat (DevCheats)
         }
 
         static Material Load(ref Material m, string path)

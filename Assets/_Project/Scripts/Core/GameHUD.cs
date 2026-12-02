@@ -365,6 +365,18 @@ namespace Antjam.Core
             UIKit.Print(new Rect(pill.x + 40, pill.y, pill.width - 44, pill.height), label, St(sTiny, 0, TextAnchor.MiddleLeft), fg, false);
         }
 
+        /// <summary>Arka plansız okunur yazı: 8 yönlü koyu kenar + üstte renkli yazı.</summary>
+        static void Outlined(Rect r, string text, GUIStyle st, Color c)
+        {
+            var o = new Color(0f, 0f, 0f, 0.8f * c.a);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 0.25f;
+                UIKit.Print(new Rect(r.x + Mathf.Cos(a) * 2f, r.y + Mathf.Sin(a) * 2f, r.width, r.height), text, st, o, false);
+            }
+            UIKit.Print(r, text, st, c, false);
+        }
+
         // ------------------------------------------------ Kanat kartı
         void DrawWingCard()
         {
@@ -372,28 +384,30 @@ namespace Antjam.Core
             var old = GUI.color;
             GUI.color = new Color(1, 1, 1, wingAlpha);
             float x = 120f, y = 140f;
-            var card = new Rect(x, y, 330, 92);
-            UIKit.Round(card, new Color(0.04f, 0.04f, 0.04f, 0.78f), 14);
+            // arka plan yok: her bilgi tek başına, koyu kenarlı (her zeminde okunur)
+            var shade = new Color(0f, 0f, 0f, 0.55f);
 
             var s = kiwi.Stats;
             float hp01 = kiwi.WingHP / Mathf.Max(1f, s.maxHP);
             if (kiwi.WingsBroken)
             {
                 var b = new Rect(x + 16, y + 12, 110, 30);
+                UIKit.Round(new Rect(b.x, b.y + 3, b.width, b.height), shade, 15);
                 UIKit.Round(b, UIKit.KiwiRed, 15);
                 UIKit.Print(b, "KIRIK", St(sTiny, 0, TextAnchor.MiddleCenter), Color.white, false);
-                UIKit.Print(new Rect(x + 136, y + 12, 190, 30), "tezgâhta onar", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
+                Outlined(new Rect(x + 136, y + 12, 190, 30), "tezgâhta onar", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.9f));
             }
             else
             {
-                UIKit.Print(new Rect(x + 16, y + 10, 80, 30), "KANAT", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
+                Outlined(new Rect(x + 16, y + 10, 80, 30), "KANAT", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.9f));
                 const int segs = 10;
                 bool low = hp01 < 0.3f;
                 for (int i = 0; i < segs; i++)
                 {
                     float f = Mathf.Clamp01(hp01 * segs - i);
                     var r = new Rect(x + 96 + i * 22, y + 16, 18, 18);
-                    UIKit.Round(r, new Color(1, 1, 1, 0.12f), 4);
+                    UIKit.Round(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), shade, 6);
+                    UIKit.Round(r, new Color(1, 1, 1, 0.18f), 4);
                     if (f > 0f)
                     {
                         Color col = low ? Color.Lerp(UIKit.KiwiRed, Color.white, Pulse(8f) * 0.5f) : Color.white;
@@ -403,12 +417,13 @@ namespace Antjam.Core
             }
 
             // Çırpma: noktalar (dolarken halka)
-            UIKit.Print(new Rect(x + 16, y + 50, 80, 30), "ÇIRPMA", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
+            Outlined(new Rect(x + 16, y + 50, 80, 30), "ÇIRPMA", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.9f));
             for (int i = 0; i < kiwi.maxFlaps; i++)
             {
                 float fill = Mathf.Clamp01(kiwi.Flaps - i);
                 var c = new Vector2(x + 110 + i * 34, y + 65);
-                UIKit.Ring(c, 12, new Color(1, 1, 1, 0.35f), 2);
+                UIKit.Circle(c, 14, shade);
+                UIKit.Ring(c, 12, new Color(1, 1, 1, 0.55f), 2);
                 if (fill >= 1f) UIKit.Circle(c, 10, Color.white);
                 else if (fill > 0f) UIKit.Circle(c, 10 * fill, new Color(1, 1, 1, 0.5f));
             }
@@ -838,6 +853,8 @@ namespace Antjam.Core
 
         void Awake()
         {
+            eventTitleLetters = Resources.Load<Texture2D>("Antjam/UI/event_letters_title");
+            eventCaptionLetters = Resources.Load<Texture2D>("Antjam/UI/event_letters_caption");
             bonkArt = Resources.Load<Texture2D>("Antjam/UI/reaction_bonk");
             takeoffArt = Resources.Load<Texture2D>("Antjam/UI/reaction_havalan");
             stallArt = Resources.Load<Texture2D>("Antjam/UI/reaction_stall");
@@ -873,22 +890,39 @@ namespace Antjam.Core
         }
 
         // ------------------------------------------------ Olay duyurusu: eğik bant
-        static void DrawCardboardLettering(Rect area, string text, GUIStyle style, bool heading)
+        const string CardLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZÇĞİÖŞÜÂabcdefghijklmnopqrstuvwxyzçğıöşüâ0123456789!?.:,;-…' ";
+        static readonly byte[] CardWidths = { 76, 66, 69, 66, 61, 56, 72, 68, 29, 59, 74, 58, 78, 68, 73, 62, 75, 70, 65, 67, 68, 76, 95, 76, 76, 68, 69, 72, 29, 73, 65, 68, 76, 61, 58, 61, 58, 61, 45, 59, 57, 27, 37, 61, 27, 84, 57, 61, 58, 58, 45, 57, 43, 57, 62, 90, 66, 62, 54, 61, 59, 27, 61, 57, 57, 61, 60, 45, 61, 60, 63, 60, 60, 59, 60, 60, 28, 56, 28, 28, 28, 28, 35, 84, 27, 23 };
+        Texture2D eventTitleLetters, eventCaptionLetters;
+
+        void DrawCardboardLettering(Rect area, string text, GUIStyle style, bool heading)
         {
             if (string.IsNullOrEmpty(text)) return;
-            float thickness = heading ? 5f : 2.5f;
-            var shadow = area;
-            shadow.position += new Vector2(2f, thickness + 3f);
-            UIKit.Print(shadow, text, style, new Color(0.12f, 0.075f, 0.045f, 0.65f), false);
-            var layer = area;
-            layer.position += new Vector2(thickness * 0.5f, thickness + 1f);
-            UIKit.Print(layer, text, style, new Color(0.24f, 0.13f, 0.08f), false);
-            layer.y -= thickness * 0.48f;
-            UIKit.Print(layer, text, style, new Color(0.79f, 0.58f, 0.35f), false);
-            layer.position -= new Vector2(thickness * 0.28f, thickness * 0.28f);
-            UIKit.Print(layer, text, style, new Color(0.46f, 0.29f, 0.16f), false);
-            var face = heading ? new Color(0.96f, 0.47f, 0.32f) : new Color(1f, 0.92f, 0.77f);
-            UIKit.Print(area, text, style, face, false);
+            var atlas = heading ? eventTitleLetters : eventCaptionLetters;
+            float total = 0f;
+            foreach (char ch in text)
+            {
+                int index = CardLetters.IndexOf(ch);
+                if (atlas == null || index < 0)
+                {
+                    UIKit.Print(area, text, style, Color.white);
+                    return;
+                }
+                total += CardWidths[index];
+            }
+            float scale = Mathf.Min(style.fontSize / 78f, area.width / total);
+            float x = area.center.x - total * scale * 0.5f;
+            float y = area.center.y - 60f * scale;
+            foreach (char ch in text)
+            {
+                int i = CardLetters.IndexOf(ch);
+                float width = CardWidths[i];
+                if (ch != ' ')
+                {
+                    var uv = new Rect((i % 16) / 16f, 1f - (i / 16 + 1) / 6f, width / 1536f, 1f / 6f);
+                    GUI.DrawTextureWithTexCoords(new Rect(x, y, width * scale, 120f * scale), atlas, uv, true);
+                }
+                x += width * scale;
+            }
         }
         void DrawBanner()
         {
@@ -962,7 +996,7 @@ namespace Antjam.Core
                 "<b>Havada</b>\nFare/W/S burun · A/D yatış · Space çırp\nShift basılı: kanatları kapat · bırak: yukarı fırla\n" +
                 "Fare modu: W itki · S / sağ tık fren-süzül · Sol tık hedef kilitle\nKlavye modu: Q itki · Sağ tık fren-süzül\n\n" +
                 "<b>Emoji</b>  1 el sallama · 2 kalp · 3 kahkaha · 4 soru · 5 müzik (kiwiler cevap verir)\n\n" +
-                "R son tezgâh · Esc menü · F1 kapat · F2 fare/klavye modu · F3 renk filtresi · F4 sınırsız malzeme",
+                "R son tezgâh · Esc menü · F1 kapat · F2 fare/klavye modu · F3 kiwi dansı · F4 sınırsız malzeme · F5 sınırsız kanat · F6 en üst checkpoint",
                 new GUIStyle(UIKit.Small) { richText = true, normal = { textColor = UIKit.Text } });
         }
 

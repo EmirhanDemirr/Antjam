@@ -110,7 +110,7 @@ namespace Antjam.Core
         [Tooltip("Işıklar arası açı (derece): büyüdükçe güneş 'büyür', gölge kenarı genişler")]
         [Range(0.5f, 8f)] public float sunSize = 2.1f;
 
-        [Header("Işık ayarı (F6 paneli, LightTuner)")]
+        [Header("Işık ayarı (F8 paneli, LightTuner)")]
         [Tooltip("Açıksa güneşin yönü aşağıdaki değerlerle belirlenir")]
         public bool overrideSunRotation = true;
         [Range(0f, 360f)] public float sunYaw = 316f;

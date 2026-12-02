@@ -196,7 +196,6 @@ namespace Antjam.Core
             kiwi.SetScriptedRotation(Quaternion.LookRotation(Vector3.down, flatFwd));
             cameraRig.SetMode(CameraRig.Mode.Intro);
 
-            hud.ShowSubtitle("Girdap kanatlarımı paramparça etti...", 2.2f);
             float t = 0f;
             while (!Lake.IsInWater(kiwi.transform.position))
             {
@@ -216,7 +215,6 @@ namespace Antjam.Core
             kiwi.SetScripted(false);
             cameraRig.SetMode(CameraRig.Mode.Follow);
             CurrentState = State.Play;
-            hud.ShowSubtitle("...ve beni çukurun dibine savurdu. Brr. En azından suya düştüm.", 3.5f);
             hud.ShowMessage("Kıyıya yüz  —  W/A/S/D", 6f);
         }
 
@@ -224,7 +222,7 @@ namespace Antjam.Core
         void Update()
         {
             // Oynarken imleç kilitli (fare kamerayı çevirir); tezgâh, pause ve sinematiklerde serbest
-            // Işık paneli (F6) açıkken imleç serbest: kaydırıcılar kullanılabilsin
+            // Işık paneli (F8) açıkken imleç serbest: kaydırıcılar kullanılabilsin
             bool wantLock = CurrentState == State.Play && !LightTuner.IsOpen;
             if (wantLock != (Cursor.lockState == CursorLockMode.Locked))
             {
@@ -281,8 +279,7 @@ namespace Antjam.Core
 
             if (!leftWater && kiwi.CurrentMode == KiwiController.Mode.Ground)
             {
-                leftWater = true;
-                if (kiwi.Design == null) hud.ShowMessage("Kanat için malzeme lazım: ağaç kes, hurda topla, sazdan lif çek.\nSonra tezgâhtaki Usta Kiwi'ye git.", 7f);
+                leftWater = true;   // (malzeme duyurusu kaldırıldı: hedef satırı zaten Usta Kiwi'ye yönlendiriyor)
             }
             if (!shownGatherHelp && holdTarget != null)
             {
@@ -422,11 +419,15 @@ namespace Antjam.Core
             hud.TrackLabel(null, null);
 
             yield return hud.FadeTo(1f, 1.2f);
-            hud.BigText = "YOU ESCAPED THE VORTEX.";
+            hud.BigText = "KAÇAMADIN!";
             yield return new WaitForSeconds(1.8f);
-            hud.BigSubText = "...bir süreliğine.\n\nSüre: " + FormatTime(PlayTime) + "\n\nDevam etmek için bir tuşa bas";
+            hud.BigSubText = "Diğerlerinin varlığını unutma.\n\nSüre: " + FormatTime(PlayTime) + "\n\nDevam etmek için bir tuşa bas";
             yield return new WaitForSeconds(0.5f);
             while (!Input.anyKeyDown) yield return null;
+            yield return null;   // aynı tuş basışı logoyu da geçmesin
+            // (Emirhan) oyun bitti: simsiyah ekranda yalnızca stüdyo logosu, sonra menü
+            hud.BigText = null; hud.BigSubText = null;
+            yield return UI.StudioLogo.Play();
             BackToMenu();
         }
 

@@ -72,6 +72,14 @@ namespace Antjam.Survival
             // (Emir) Hediye bekleniyor: tezgâhta E tasarım ekranını açmasın (Usta yoksa beklemeye gerek yok)
             GiftPending = !gifted && hasCraftsman && kiwi != null && kiwi.Design == null;
             BenchLocked = giftDesign != null && kiwi != null && kiwi.Design == giftDesign;
+            // (Emirhan) hediye kanat hasardan kırılırsa tamir beklemez: hemen elimizden düşer
+            if (BenchLocked && kiwi.WingsBroken && !dropping)
+            {
+                giftBroken = true;
+                Moves.MovesTutorial.WaitForMainWing = true;
+                if (breakRoutine != null) StopCoroutine(breakRoutine);
+                breakRoutine = StartCoroutine(DropGift());
+            }
             // (Emir) Takas/duraklatma sırasında Usta'nın konuşması beklesin, satırlar kaçmasın
             if (game != null && game.CurrentState != GameManager.State.Play && giftLine >= 0) giftLineStart += Time.deltaTime;
             if (game == null || kiwi == null || game.CurrentState != GameManager.State.Play) return;
@@ -173,8 +181,11 @@ namespace Antjam.Survival
             if (giftBroken || kiwi == null || giftDesign == null || kiwi.Design != giftDesign) return;
             giftBroken = true;
             Moves.MovesTutorial.WaitForMainWing = true; // eğitimin devamı ana kanat yapılınca
-            StartCoroutine(BreakGift());
+            breakRoutine = StartCoroutine(BreakGift());
         }
+
+        Coroutine breakRoutine;
+        bool dropping;
 
         System.Collections.IEnumerator BreakGift()
         {
@@ -187,12 +198,27 @@ namespace Antjam.Survival
                 yield return null;
             }
             if (kiwi == null || kiwi.Design != giftDesign) yield break; // bu arada kendi kanadını yaptıysa dokunma
+            yield return DropGift();
+        }
+
+        /// <summary>Hediye kanat parçalanıp düşer, Usta malzeme konuşmasına başlar, sonra malzeme turu.</summary>
+        System.Collections.IEnumerator DropGift()
+        {
+            if (dropping || kiwi == null || kiwi.Design != giftDesign) yield break;
+            dropping = true;
             Vector3 p = kiwi.transform.position;
             for (int i = 0; i < 5; i++)
                 Moves.MovesFx.Fragments(p + Random.insideUnitSphere * 0.5f, Random.onUnitSphere + Vector3.up, new Color(0.9f, 0.9f, 0.9f, 0.95f), 0.07f);
             Audio.FlightAudio.WingBreak();
             if (game != null && game.cameraRig != null) game.cameraRig.Shake(0.4f);
+            // kırık kanat parçaları kollardan aşağı dökülür
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 side = kiwi.transform.right * (i % 2 == 0 ? 0.45f : -0.45f);
+                Moves.MovesFx.Fragments(p + side + Random.insideUnitSphere * 0.2f, Vector3.down + side + Random.insideUnitSphere * 0.4f, new Color(0.85f, 0.85f, 0.85f, 0.95f), 0.09f);
+            }
             kiwi.EquipWings(null);
+            hud?.ShowMessage("Hediye kanat elinden düştü!", 3f);   // "[R] son tezgâha dön" yerine
             hud?.ShowBanner("HEDİYE KANAT DAĞILDI!", "Kendi kanadını yapma zamanı");
             EmoteSystem.Instance?.ShowFor(kiwi.transform, 1.15f, 3f, "sad", "wing");
             celebratedWings = false; // yeni kanat takılınca yine kutlansın
