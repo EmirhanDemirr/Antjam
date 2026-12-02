@@ -56,6 +56,12 @@ namespace Antjam.Moves
         public float targetShowAngle = 45f;
         [Tooltip("Kilitli hedefe doğru uçuşun saniyede çevrildiği açı (derece). 0 = yalnızca işaretle.")]
         public float strikeHoming = 45f;
+        [Tooltip("Rakip (PLAYER 1) SOL TIK ile kilitlenebilir: kilitliyken fare nişanı onu takip eder, bir tık daha bırakır. Menzil (m).")]
+        public float rivalLockRange = 140f;
+        [Tooltip("Rakibi seçmek için izin verilen sapma, enkaz için olanın kaç katı (küçük ve hareketli bir hedef).")]
+        public float rivalPickFactor = 1.6f;
+        [Tooltip("Kilitliyken nişanın rakibe ne kadar sıkı yapıştığı (1/sn). Fare yine de nişanı biraz oynatabilir.")]
+        public float rivalAimSharpness = 8f;
         [Tooltip("Sonic dolumu en az bu orandayken yapılan vuruş patlamayı da tetikler (1 = kapalı).")]
         [Range(0f, 1f)] public float sonicOnStrikeCharge = 0.6f;
         [Tooltip("Vuruştan sonra aşağı hızın yukarı çevrilen oranı ve eklenen yukarı hız (m/s).")]

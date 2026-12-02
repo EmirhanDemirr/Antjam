@@ -167,6 +167,13 @@ Ağ yok; en hızlı koşunun kaydı sonraki koşuda yanında uçar.
 - Sonraki koşuda kayıt aynı saat üzerinden oynatılır: üstünde **PLAYER 1** etiketi olan, kendi kanadını taşıyan
   ikinci bir kiwi. Sağ üstte kaç metre yukarıda ya da aşağıda olduğu yazar; bitiş özetinde geçilip geçilmediği.
 - Yalnızca görüntüdür: çarpışmaz, oyunu etkilemez. Finaldeki "PLAYER 1" şakasının oyun boyunca hazırlığı olur.
+- **Sol tıkla kilitlenir (2 Ara 2026):** nişan PLAYER 1'in üstüne gelince (140 m içinde, enkazdan 1,6 kat geniş bir
+  payla) beyaz çerçeve ve "SOL TIK: kilitle" çıkar. Tık kilitler; kilitliyken **fare nişanı onu takip eder** (kamera ve uçuş
+  yönü ona döner), fareyle nişan kısa süre itilebilir ama geri gelir. İkinci sol tık bırakır. Kilit; yere ya da suya inince,
+  rakip görünmez olunca ya da 180 m'den uzaklaşınca kendiliğinden kalkar. Uçuş hiçbir yere çekilmez, yalnızca nişan tutulur;
+  klavye modunda (F2) kilit yalnızca işaretler. Ayarlar: `KiwiMovesSettings` > `rivalLockRange`, `rivalPickFactor`,
+  `rivalAimSharpness`. Play modunda ölçüldü (nişan 50° itilince 0,6 sn'de 2° içine döndü, uçarken sapma 0,4° altında);
+  gerçek fare tıklamasıyla denenmedi, test tıklamayı koddan çağırdı.
 - **Jüri bilgisayarında ilk koşuda rakip olsun diye:** bir kez oyunu bitir, sonra editörde
   **Tools > Fatih > Hayalet: en iyi koşuyu varsayılan yap**. Kayıt `Data/Resources/GhostDefault.json` olarak projeye girer
   ve kayıt olmayan her bilgisayarda o oynatılır. (Bu dosya henüz yok: gerçek bir koşu gerekiyor.)
