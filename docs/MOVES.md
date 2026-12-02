@@ -198,6 +198,47 @@ kanatlı görsel ve etiket (ekran görüntüsüyle), kayıt bitince hayaletin ka
 ile üretilir; yumuşak nokta dokusu malzemenin içine gömülüdür (resim dosyası yok). Eksik olurlarsa efektler düz
 malzemeyle (köşeli) çalışmaya devam eder. Kapatmak için: `speedLines` (çizgiler, izler, sarı birikme), `impactFx`, `hitStop`.
 
+### Uçuş hissi: kamera gecikmesi, kanat dalgalanması, sinematik şerit (2 Ara 2026)
+
+Normal uçuşun ağırlığını veren dört küçük şey. Hepsi `Scripts/Gameplay/Moves/FlightFeel.cs` içinde; `CameraRig` ve
+`WingRig` dosyalarına dokunulmadı, bu bileşen her karede onlardan **sonra** çalışıp sonuçlarının üstüne ekler
+(kiwi'ye `KiwiMoves` tarafından oyun başında eklenir, sahnede ya da prefab'da bir şey yok).
+
+| Parça | Ne olur | Anahtar |
+|---|---|---|
+| Kamera gecikmesi | Kiwi hızlanınca kamera bir an geride kalır, hız oturunca yetişir; frende biraz yaklaşır. Kanat kapalı dalışta mesafe sınırı daha kısadır (hedef görünür kalsın) | `cameraLag` |
+| Kanat dalgalanması | Kanatlar hızla birlikte titrer (iki kanat ayrı fazda, hafif burulmayla), hızlanırken ve itkide geriye süpürülür | `wingFlutter` |
+| Sinematik şerit | Hızlanırken, itkide ve yüksek hızda ekranın üstü ve altı siyah şeritle hafifçe kısılır; HUD şeritlerin üstünde kalır | `letterbox` |
+| Hızlanma sesi | Hızlanma başladığında kısa bir hava hücumu (rüzgâr halkası sesinin kısık hali). Sonic gerilimi başladıktan sonra ve patlamanın hemen ardından çalmaz | `surgeSound` |
+
+**Sonic burst'te de aynıları olur:** kamera ek olarak geriye atılır (`cameraLagBurstKick`), şeritler bir anda tam
+kapanır, kanatlar geriye süpürülür ve titrer. Bunun için `KiwiMoves` değiştirilmedi; patlama sayacı izlenir.
+
+Ayarlar `KiwiMovesSettings` > **Uçuş hissi** başlığında; `flightFeel` hepsinin ana anahtarı. En çok oynanacak üçü:
+`cameraLagPerSpeed` (gecikmenin gücü), `letterboxHeight` (şerit kalınlığı), `wingFlutterDegrees` (titreme).
+
+**Oynayış geri bildirimiyle eklenenler (2 Ara 2026):**
+
+- **Görüş açısı (FOV):** kameranın kendi hız FOV'unun üstüne, havada hızlanırken ve itkide (`fovPushDegrees`, 8°),
+  yerde koşarken (`fovRunDegrees`, 6°) biraz daha açılır. Anahtar: `fovPush`. Kamera FOV'u her karede kendi değerinden
+  yumuşattığı için eklenen pay bir sonraki karenin başında geri alınır; birikmez.
+- **Koşunun sonunda şerit:** kanat takılıyken koşunun son kısmında (`letterboxRunFrom`, koşu hızının %60'ı) şeritler
+  kapanmaya başlar, havalanmaya hazır olunca `letterboxAtRun` (0,8) oranına varır.
+
+### Ekran sadeliği (2 Ara 2026)
+
+| Ne | Önce | Şimdi | Ayar |
+|---|---|---|---|
+| Usta'nın karşılama konuşması | Oyuncu havalansa da 25 sn boyunca sürüyordu | Oyuncu 0,6 sn uçunca ya da 16 m uzaklaşınca kesilir (`GuideHush.cs`; `Onboarding` değiştirilmedi, satır sayacına yansıma ile erişilir) | `guideHushInAir` |
+| Fare modu ilk ipucu | Ekranın ortasında iki satır, 10 sn | Tek kısa satır, 6 sn | — |
+| Sağ alttaki tuş ipucu satırı | Uçarken hep açık | Uçuşun ilk 20 saniyesinden sonra kaybolur; F2 ile mod değişince geri gelir. F1 hep tümünü gösterir | `hintSeconds` |
+| "PLAYER 1 … m aşağıda" yazısı | Uçarken hep açık | Yalnızca rakip ekranda görünmüyorken | `rivalTextOnlyOffscreen` |
+| Skorun altındaki "en iyi" | Uçarken hep açık | Yalnızca koşu sonu ekranında | `showBestWhileFlying` |
+| Kiwi isim plakaları | Yakındakiler konuşmasa da soluk görünürdü, en çok 10 | Yalnızca konuşanlar, en çok 6 | `FlightAudioSettings.voiceTagNearRange`, `voiceTagMax` |
+
+Dokunulmayanlar (Emirhan'ın `GameHUD` ve `Onboarding` dosyalarında, karar onun): sol üstteki durum başlığı ve kanat
+kartı, hedef satırı, "Yeni bir kiwi düştü" bildirimi, "YENİ ZİRVE", STALL ve HAVALAN uyarıları.
+
 ## Ölçümler (otopilot, 1 Ara 2026, editörde)
 
 Kapalı kanatla dik dalış, saniye saniye bağıl hava hızı (m/s):

@@ -105,6 +105,8 @@ namespace Antjam.Moves
             if (_settings.speedLines) MovesFx.EnsureSpeedLines(this);
             if (GetComponent<MouseAim>() == null) gameObject.AddComponent<MouseAim>();
             if (GetComponent<FlightAssist>() == null) gameObject.AddComponent<FlightAssist>();
+            if (_settings.flightFeel && GetComponent<FlightFeel>() == null) gameObject.AddComponent<FlightFeel>();
+            if (_settings.guideHushInAir && GetComponent<GuideHush>() == null) gameObject.AddComponent<GuideHush>();
             if (_settings.scoreEnabled && GetComponent<RunScore>() == null) gameObject.AddComponent<RunScore>();
             if (GetComponent<MovesTutorial>() == null) gameObject.AddComponent<MovesTutorial>();
             if (_settings.ghostEnabled && GetComponent<GhostRival>() == null) gameObject.AddComponent<GhostRival>();
