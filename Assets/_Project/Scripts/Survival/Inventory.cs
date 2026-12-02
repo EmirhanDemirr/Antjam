@@ -14,7 +14,8 @@ namespace Antjam.Survival
         /// GELİŞTİRME: sınırsız malzeme. Açıkken her şey yapılabilir ve hiçbir şey harcanmaz.
         /// Oyunda F4 ile aç/kapa. Jam teslimi öncesi false yapın.
         /// </summary>
-        public static bool Unlimited = true;
+        // (Emir) Kapalı: malzemeler toplanıp kanat yaparken harcanıyor. Test için F4 ile hâlâ açılabilir.
+        public static bool Unlimited = false;
         public const int UnlimitedAmount = 999;
 
         [SerializeField] int wood = 2, metal = 0, fabric = 2;

@@ -28,9 +28,10 @@ namespace Antjam.Survival
 
         public override bool Available => !gone && fallT < 0f;
         public override float HoldTime => kind == Kind.Tree ? 1.6f : kind == Kind.Reed ? 0.6f : 0f;
-        public override string Prompt => kind == Kind.Tree ? "[E basılı]  Ağacı kes  (+Odun)"
-                                       : kind == Kind.Scrap ? "[E]  Hurdayı al  (+Metal)"
-                                       : "[E basılı]  Saz lifi çek  (+Kumaş)";
+        // (Emir) sol tıkla gagalayarak da toplanır: PeckHarvest
+        public override string Prompt => kind == Kind.Tree ? "[Sol tık] Gagala  ·  [E basılı] Ağacı kes  (+Odun)"
+                                       : kind == Kind.Scrap ? "[Sol tık] Gagala  ·  [E] Hurdayı al  (+Metal)"
+                                       : "[Sol tık] Gagala  ·  [E basılı] Saz lifi çek  (+Kumaş)";
 
         void Start()
         {
