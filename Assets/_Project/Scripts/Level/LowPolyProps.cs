@@ -137,6 +137,206 @@ namespace Antjam.Level
             return Faceted("LowPolyFern", v, tr, false);
         }
 
+        // ------------------------------------------------------------------ Kütük, devrik gövde, mantar
+        public const int StumpVariants = 3, LogVariants = 3, MushroomVariants = 3;
+        static Mesh[] stumps, logs, mushStems, mushCaps;
+
+        /// <summary>Kesik ağaç kütüğü: dibi kök çıkıntılı, üstü hafif eğik kesik. Yükseklik ≈ 0.5, yarıçap ≈ 0.3.</summary>
+        public static Mesh Stump(int variant)
+        {
+            if (stumps == null || stumps[0] == null) { stumps = new Mesh[StumpVariants]; for (int i = 0; i < StumpVariants; i++) stumps[i] = BuildStump(1300 + i * 11); }
+            return stumps[((variant % StumpVariants) + StumpVariants) % StumpVariants];
+        }
+
+        /// <summary>Devrik ağaç gövdesi (z ekseni boyunca, uzunluk 1) ve kırık dal çıkıntısı.</summary>
+        public static Mesh Log(int variant)
+        {
+            if (logs == null || logs[0] == null) { logs = new Mesh[LogVariants]; for (int i = 0; i < LogVariants; i++) logs[i] = BuildLog(1500 + i * 13); }
+            return logs[((variant % LogVariants) + LogVariants) % LogVariants];
+        }
+
+        /// <summary>Mantar: sap ve şapka ayrı mesh (ayrı renk). Yükseklik ≈ 0.33.</summary>
+        public static void Mushroom(int variant, out Mesh stem, out Mesh cap)
+        {
+            if (mushStems == null || mushStems[0] == null)
+            {
+                mushStems = new Mesh[MushroomVariants]; mushCaps = new Mesh[MushroomVariants];
+                for (int i = 0; i < MushroomVariants; i++) BuildMushroom(1700 + i * 17, out mushStems[i], out mushCaps[i]);
+            }
+            int v = ((variant % MushroomVariants) + MushroomVariants) % MushroomVariants;
+            stem = mushStems[v]; cap = mushCaps[v];
+        }
+
+        /// <summary>Halkalar arası yan yüzler (her halka aynı köşe sayısında), istenirse alt/üst kapak.</summary>
+        static void Loft(List<Vector3> v, List<int> t, List<Vector3[]> rings, bool capBottom, bool capTop)
+        {
+            for (int r = 1; r < rings.Count; r++)
+            {
+                var a = rings[r - 1]; var b = rings[r];
+                for (int i = 0; i < a.Length; i++)
+                {
+                    int j = (i + 1) % a.Length;
+                    AddTri(v, t, a[i], b[i], b[j]);
+                    AddTri(v, t, a[i], b[j], a[j]);
+                }
+            }
+            if (capBottom) Fan(v, t, rings[0], true);
+            if (capTop) Fan(v, t, rings[rings.Count - 1], false);
+        }
+
+        static void Fan(List<Vector3> v, List<int> t, Vector3[] ring, bool flip)
+        {
+            Vector3 c = Vector3.zero; foreach (var p in ring) c += p; c /= ring.Length;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                int j = (i + 1) % ring.Length;
+                if (flip) AddTri(v, t, c, ring[i], ring[j]); else AddTri(v, t, c, ring[j], ring[i]);
+            }
+        }
+
+        static void AddTri(List<Vector3> v, List<int> t, Vector3 a, Vector3 b, Vector3 c)
+        {
+            int i = v.Count; v.Add(a); v.Add(b); v.Add(c); t.Add(i); t.Add(i + 1); t.Add(i + 2);
+        }
+
+        static Vector3[] Ring(int n, float y, float r, float twist, System.Func<int, float> jitter = null)
+        {
+            var ring = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                float a = twist + i * Mathf.PI * 2f / n;
+                float rr = r * (jitter != null ? jitter(i) : 1f);
+                ring[i] = new Vector3(Mathf.Cos(a) * rr, y, Mathf.Sin(a) * rr);
+            }
+            return ring;
+        }
+
+        static Mesh BuildStump(int seed)
+        {
+            var rnd = new System.Random(seed);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            var v = new List<Vector3>(); var t = new List<int>();
+            const int n = 9;
+            float tw = R(0, 6.28f);
+            float h = R(0.38f, 0.6f);
+            var rings = new List<Vector3[]>
+            {
+                Ring(n, 0f, 0.36f, tw, i => i % 2 == 0 ? R(1.1f, 1.3f) : R(0.8f, 0.9f)),   // kök çıkıntıları
+                Ring(n, 0.08f, 0.3f, tw, i => i % 2 == 0 ? 1.05f : 0.92f),
+                Ring(n, h * 0.6f, 0.27f, tw, i => R(0.95f, 1.05f)),
+                Ring(n, h, 0.26f, tw, i => R(0.96f, 1.04f)),
+            };
+            // Üst kesik hafif eğik ve tırtıklı
+            var top = rings[3];
+            Vector3 tilt = new Vector3(R(-1, 1), 0, R(-1, 1)).normalized;
+            for (int i = 0; i < n; i++) top[i].y += Vector3.Dot(top[i], tilt) * 0.25f + R(-0.015f, 0.015f);
+            Loft(v, t, rings, false, true);
+            return Faceted("LowPolyStump", v, t, false);
+        }
+
+        static Mesh BuildLog(int seed)
+        {
+            var rnd = new System.Random(seed);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            var v = new List<Vector3>(); var t = new List<int>();
+            const int n = 7;
+            float tw = R(0, 6.28f);
+            float r0 = R(0.15f, 0.19f);
+            var rings = new List<Vector3[]>();
+            for (int k = 0; k <= 4; k++)
+            {
+                float z = Mathf.Lerp(0.5f, -0.5f, k / 4f); // +z'den -z'ye: yüz normalleri dışa baksın
+                var ring = Ring(n, 0f, r0 * Mathf.Lerp(1.1f, 0.85f, k / 4f), tw + k * 0.2f, i => R(0.93f, 1.07f));
+                // halka XY düzleminde dursun (gövde z boyunca yatar)
+                for (int i = 0; i < n; i++) ring[i] = new Vector3(ring[i].x, ring[i].z + r0, z);
+                rings.Add(ring);
+            }
+            Loft(v, t, rings, true, true);
+            // Kırık dal çıkıntısı
+            Vector3 basePos = new Vector3(0, r0 * 1.9f, R(-0.2f, 0.2f));
+            Vector3 dir = new Vector3(R(-0.6f, 0.6f), 1f, R(-0.4f, 0.4f)).normalized;
+            Vector3 side = Vector3.Cross(dir, Vector3.forward).normalized, side2 = Vector3.Cross(dir, side);
+            var b0 = new Vector3[5]; var b1 = new Vector3[5];
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * Mathf.PI * 2f / 5;
+                Vector3 o = side * Mathf.Cos(a) - side2 * Mathf.Sin(a); // dışa bakan yüzler için ters yön
+                b0[i] = basePos - dir * 0.05f + o * 0.05f;
+                b1[i] = basePos + dir * R(0.18f, 0.28f) + o * 0.025f;
+            }
+            Loft(v, t, new List<Vector3[]> { b0, b1 }, false, true);
+            return Faceted("LowPolyLog", v, t, false);
+        }
+
+        static void BuildMushroom(int seed, out Mesh stem, out Mesh cap)
+        {
+            var rnd = new System.Random(seed);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            const int n = 7;
+            float tw = R(0, 6.28f);
+            float h = R(0.2f, 0.3f), lean = R(-0.04f, 0.04f);
+            var sv = new List<Vector3>(); var st = new List<int>();
+            var s0 = Ring(n, 0f, 0.04f, tw); var s1 = Ring(n, h, 0.03f, tw);
+            for (int i = 0; i < n; i++) s1[i].x += lean;
+            Loft(sv, st, new List<Vector3[]> { s0, s1 }, false, false);
+            stem = Faceted("MushroomStem", sv, st, false);
+
+            var cv = new List<Vector3>(); var ct = new List<int>();
+            float cr = R(0.1f, 0.15f);
+            var c0 = Ring(n, h - 0.01f, cr, tw, i => R(0.95f, 1.05f));
+            var c1 = Ring(n, h + cr * 0.35f, cr * 0.8f, tw + 0.2f);
+            var c2 = Ring(n, h + cr * 0.6f, cr * 0.35f, tw + 0.4f);
+            foreach (var ring in new[] { c0, c1, c2 }) for (int i = 0; i < n; i++) ring[i].x += lean;
+            Loft(cv, ct, new List<Vector3[]> { c0, c1, c2 }, true, true);
+            cap = Faceted("MushroomCap", cv, ct, false);
+        }
+
+        // ------------------------------------------------------------------ Sarkan kök / sarmaşık
+        public const int RootVariants = 4;
+        static Mesh[] roots;
+
+        /// <summary>Duvardan sarkan kök teli: y=0 (tutunma) → y=-1 (uç), dalgalı, incelen, 1-2 yan dalcık.</summary>
+        public static Mesh Root(int variant)
+        {
+            if (roots == null || roots[0] == null) { roots = new Mesh[RootVariants]; for (int i = 0; i < RootVariants; i++) roots[i] = BuildRoot(2100 + i * 19); }
+            return roots[((variant % RootVariants) + RootVariants) % RootVariants];
+        }
+
+        static Mesh BuildRoot(int seed)
+        {
+            var rnd = new System.Random(seed);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            var v = new List<Vector3>(); var t = new List<int>();
+
+            void Strand(Vector3 top, Vector3 bottom, float r0, float r1, int segs, float wiggle)
+            {
+                // Aşağıdan yukarı halkalar (yüz normalleri dışa)
+                var rings = new List<Vector3[]>();
+                float ph = R(0, 6.28f);
+                for (int k = segs; k >= 0; k--)
+                {
+                    float f = k / (float)segs;                       // 0 = üst, 1 = uç
+                    Vector3 c = Vector3.Lerp(top, bottom, f);
+                    c += new Vector3(Mathf.Sin(f * 7f + ph), 0, Mathf.Cos(f * 5f + ph * 1.3f)) * wiggle * f;
+                    var ring = Ring(5, 0f, Mathf.Lerp(r0, r1, f), ph);
+                    for (int i = 0; i < ring.Length; i++) ring[i] += c;
+                    rings.Add(ring);
+                }
+                Loft(v, t, rings, false, false);
+            }
+
+            Strand(Vector3.zero, new Vector3(R(-0.06f, 0.06f), -1f, R(-0.06f, 0.06f)), 0.035f, 0.004f, 8, 0.05f);
+            int side = rnd.Next(1, 3);
+            for (int s = 0; s < side; s++)
+            {
+                float y = -R(0.2f, 0.6f);
+                Vector3 from = new Vector3(0, y, 0);
+                Vector3 to = from + new Vector3(R(-0.12f, 0.12f), -R(0.15f, 0.35f), R(-0.12f, 0.12f));
+                Strand(from, to, 0.018f, 0.003f, 4, 0.02f);
+            }
+            return Faceted("HangingRoot", v, t, false);
+        }
+
         // ------------------------------------------------------------------ Kamış (hasır otu)
         public const int CattailVariants = 3;
         static Mesh[] cattailLeaves, cattailHeads;

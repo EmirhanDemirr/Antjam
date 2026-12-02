@@ -35,7 +35,7 @@ namespace Antjam.Level
             var tv = new List<Vector3>();
             var tt = new List<int>();
             const int sides = 6;
-            float trunkTop = 0.55f, r0 = 0.045f, r1 = 0.02f;
+            float trunkTop = 0.6f, r0 = 0.045f, r1 = 0.022f; // üstü yapraklı orta gövdenin içine girer
             for (int i = 0; i < sides; i++)
             {
                 float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
@@ -81,6 +81,36 @@ namespace Antjam.Level
                     DoubleTri(lv, lt, elbowL, tip, elbowR);
                 }
             }
+            // Yapraklı orta gövde: gövdenin bittiği yerden tepeye incelen sütun. Üst katmanlar boşlukta asılı
+            // görünmesin, katmanların arası dolu olsun (kenarları hafif tırtıklı: düz boru gibi durmasın).
+            {
+                const int cs = 6;
+                float y0 = trunkTop - 0.06f, y1 = 0.97f;
+                const int rings = 5;
+                float twist0 = R(0f, Mathf.PI * 2f);
+                var prev = new Vector3[cs];
+                for (int r = 0; r <= rings; r++)
+                {
+                    float f = r / (float)rings;
+                    float y = Mathf.Lerp(y0, y1, f);
+                    float rad = Mathf.Lerp(0.075f, 0.012f, Mathf.Pow(f, 0.9f)) * (r % 2 == 0 ? 1f : 0.82f);
+                    var ring = new Vector3[cs];
+                    for (int i = 0; i < cs; i++)
+                    {
+                        float a = twist0 + i * Mathf.PI * 2f / cs + r * 0.35f;
+                        ring[i] = new Vector3(Mathf.Cos(a) * rad, y, Mathf.Sin(a) * rad);
+                    }
+                    if (r > 0)
+                        for (int i = 0; i < cs; i++)
+                        {
+                            int j = (i + 1) % cs;
+                            DoubleTri(lv, lt, prev[i], ring[i], ring[j]);
+                            DoubleTri(lv, lt, prev[i], ring[j], prev[j]);
+                        }
+                    prev = ring;
+                }
+            }
+
             // Tepe sivrisi
             float tipY = 1f, coneBase = 0.86f, coneR = 0.045f;
             for (int i = 0; i < 5; i++)

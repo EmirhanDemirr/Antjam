@@ -14,6 +14,14 @@ namespace Antjam.Level
         public struct Materials { public Material rock, wood, foliage, metal, reed; }
 
         static Mesh sphere, cylinder, cube;
+        static Material mushroomStem, mushroomCap, rootMat;
+
+        static Material SimpleMat(string name, Color c, float gloss)
+        {
+            var mat = new Material(Shader.Find("Standard")) { name = name, color = c, hideFlags = HideFlags.DontSave };
+            mat.SetFloat("_Glossiness", gloss);
+            return mat;
+        }
 
         class Batch { public List<CombineInstance> solid = new List<CombineInstance>(), soft = new List<CombineInstance>(); }
 
@@ -157,7 +165,9 @@ namespace Antjam.Level
                 Tree(p, inward * Quaternion.Euler(R(35, 55), 0, 0), RH(wallH), false);
             }
 
-            // --- Hurda mekanik parçalar ---
+            // --- Orman tabanı: kütük, devrik gövde, mantar kümesi, kaya yığını (eski hurda küp/levhaların yerine; ne olduğu okunsun) ---
+            if (mushroomStem == null) mushroomStem = SimpleMat("MushroomStem", new Color(0.86f, 0.82f, 0.72f), 0.15f);
+            if (mushroomCap == null) mushroomCap = SimpleMat("MushroomCap", new Color(0.55f, 0.33f, 0.2f), 0.3f);
             for (int i = 0; i < N(40); i++)
             {
                 float a = R(0, Mathf.PI * 2), r = R(lakeR + 3f, floorEdge);
@@ -165,21 +175,68 @@ namespace Antjam.Level
                 if (Blocked(p, 4f)) continue;
                 switch (rnd.Next(4))
                 {
-                    case 0: // dişli
-                        float g = R(0.6f, 1.8f);
-                        Add(cylinder, m.metal, p + Vector3.up * 0.15f, Quaternion.Euler(R(-40, 40), R(0, 360), R(-40, 40)), new Vector3(g, 0.06f, g), true);
+                    case 0: // kesik kütük
+                    {
+                        float s = R(1.2f, 2.2f);
+                        Add(LowPolyProps.Stump(rnd.Next(LowPolyProps.StumpVariants)), m.wood, p + Vector3.down * 0.05f, Quaternion.Euler(R(-4, 4), R(0, 360), R(-4, 4)), Vector3.one * s, true);
+                        if (rnd.NextDouble() < 0.5) Mushrooms(p + new Vector3(R(-0.6f, 0.6f), 0, R(-0.6f, 0.6f)), rnd.Next(2, 4), 0.6f);
                         break;
-                    case 1: // boru
-                        float l = R(1.5f, 4f);
-                        Add(cylinder, m.metal, p + Vector3.up * 0.2f, Quaternion.Euler(90, R(0, 360), R(-10, 10)), new Vector3(0.3f, l * 0.5f, 0.3f), true);
+                    }
+                    case 1: // devrik ağaç gövdesi
+                    {
+                        float len = R(2.5f, 5f), th = R(1.4f, 2.2f);
+                        Add(LowPolyProps.Log(rnd.Next(LowPolyProps.LogVariants)), m.wood, p + Vector3.down * 0.08f, Quaternion.Euler(R(-3, 3), R(0, 360), R(-6, 6)), new Vector3(th, th, len), true);
                         break;
-                    case 2: // sandık
-                        float b = R(0.5f, 1.2f);
-                        Add(cube, m.wood, p + Vector3.up * b * 0.4f, Yaw(), Vector3.one * b, true);
+                    }
+                    case 2: // mantar kümesi
+                        Mushrooms(p, rnd.Next(3, 7), 1f);
                         break;
-                    default: // sac levha
-                        Add(cube, m.metal, p + Vector3.up * 0.4f, Quaternion.Euler(R(20, 70), R(0, 360), R(-20, 20)), new Vector3(R(1f, 2.5f), 0.04f, R(0.8f, 1.8f)), true);
+                    default: // küçük kaya yığını
+                    {
+                        int k = rnd.Next(2, 5);
+                        for (int j = 0; j < k; j++)
+                        {
+                            float s = R(0.35f, 0.9f) * (j == 0 ? 1.4f : 1f);
+                            var q = p + new Vector3(R(-0.7f, 0.7f), s * 0.15f - 0.05f, R(-0.7f, 0.7f));
+                            Add(LowPolyProps.Rock(rnd.Next(LowPolyProps.RockVariants)), m.rock, q, Yaw(), new Vector3(s * R(0.9f, 1.3f), s * R(0.6f, 0.9f), s * R(0.9f, 1.3f)), true);
+                        }
                         break;
+                    }
+                }
+            }
+
+            // --- Üst kenardan ve üst raflardan sarkan kökler/sarmaşıklar: çukurun içinde olma hissi ---
+            if (rootMat == null) rootMat = SimpleMat("HangingRoots", new Color(0.3f, 0.21f, 0.15f), 0.05f);
+            for (int i = 0; i < N(110); i++)
+            {
+                float a = R(0, Mathf.PI * 2);
+                float h = pit.height - Mathf.Pow(R(0f, 1f), 2f) * 40f;          // çoğu kenara yakın
+                var p = Ring(pit.WallRadius(a, h) - 0.12f, a, h);
+                bool vine = rnd.NextDouble() < 0.3;
+                float len = vine ? R(3f, 9f) : R(2f, 7f);
+                float th = R(1.4f, 3f);
+                var rot = Quaternion.Euler(0f, R(0, 360), 0f);
+                Add(LowPolyProps.Root(rnd.Next(LowPolyProps.RootVariants)), vine ? m.foliage : rootMat, p, rot, new Vector3(th, len, th), false);
+                // kümeler halinde
+                int extra = rnd.Next(0, 3);
+                for (int k = 0; k < extra; k++)
+                {
+                    float a2 = a + R(-0.02f, 0.02f), h2 = h + R(-1f, 0.5f);
+                    var p2 = Ring(pit.WallRadius(a2, h2) - 0.12f, a2, h2);
+                    Add(LowPolyProps.Root(rnd.Next(LowPolyProps.RootVariants)), vine ? m.foliage : rootMat, p2, Quaternion.Euler(0f, R(0, 360), 0f), new Vector3(th * R(0.6f, 1f), len * R(0.5f, 1.1f), th * R(0.6f, 1f)), false);
+                }
+            }
+
+            void Mushrooms(Vector3 c, int count, float scale)
+            {
+                for (int j = 0; j < count; j++)
+                {
+                    LowPolyProps.Mushroom(rnd.Next(LowPolyProps.MushroomVariants), out var stem, out var cap);
+                    float s = R(0.9f, 1.8f) * scale;
+                    var q = c + new Vector3(R(-0.45f, 0.45f), -0.02f, R(-0.45f, 0.45f));
+                    var rot = Quaternion.Euler(R(-8, 8), R(0, 360), R(-8, 8));
+                    Add(stem, mushroomStem, q, rot, Vector3.one * s, false);
+                    Add(cap, mushroomCap, q, rot, Vector3.one * s, false);
                 }
             }
 
