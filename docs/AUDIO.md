@@ -343,3 +343,28 @@ ilk çizildiği tek karede 20 ms. Konsolda hata yok. macOS build'i bu kodla alı
 **Açık kalanlar:** hiçbiri kulakla dinlenmedi; mikrofon rengi ve tepki sıklığı tahmin. Altı koşunun üçünde editörde
 0,2-1 sn'lik kare takılmaları görüldü; yeni özellikler kapalıyken de oldu, 170 sn'lik son koşuda (hepsi açık) hiç olmadı,
 kaynağı bulunamadı. Build'de oyun sahnesinde bu ekler elle denenmedi. Windows build'i hiç denenmedi.
+
+## Açılış animasyonu (2 Ara 2026)
+
+Oyun ana menü sahnesinde açıldığında, menü görünmeden önce bir kez oynar (`Scripts/UI/IntroCinematic.cs`).
+Sahneye ve `MainMenu` koduna dokunulmadı: bileşen kendini çalışma anında kurar, menüyü o süre boyunca bekletir.
+
+| Dosya | Ne |
+|---|---|
+| `Resources/Intro/intro_video.mp4` | 22,17 sn, 12 kare/sn. Kaynak 3840×2160; Unity içe aktarırken 1920×1080 H.264'e çevirir (videonun kendi ses izi alınmaz) |
+| `Resources/Intro/intro_audio.wav` | 24,00 sn, ayrı ses dosyası |
+
+- **Eşleme:** video kendi saatinde oynamaz; her kare sesin zamanına göre ilerletilir (`Follow`). Görüntü sesin 0. saniyesinde
+  gelir ve sonuna kadar sese bağlı kalır, kayamaz.
+- **Kararma:** video bitince (22,17 sn) son kare 0,5 sn'de siyaha iner, ses bitene kadar (24,0 sn) ekran siyah kalır,
+  sonra menü 0,5 sn'de açılır. Menü sahnesi siyahın altında yeniden yüklenir, böylece logo inişi her zamanki gibi oynar.
+- **Diğer sesler:** animasyon boyunca menünün sesleri kapalıdır (dinleyici 0), menüyle birlikte açılır. Animasyonun sesi
+  ayarlardaki ana ses düzeyini izler.
+- **Geçmek:** Space, Enter ya da Esc (ilk 1 sn hariç). Başka bir tuşa basılınca köşede kısa bir "Space: geç" ipucu çıkar.
+- **Ne zaman oynamaz:** oyun sahnesinden Play'e basıldığında, oyundan menüye dönüldüğünde, video dosyası yoksa
+  (`git lfs pull` yapılmamışsa uyarı yazar ve doğrudan menü açılır), video 5 sn içinde açılamazsa.
+- **Dosyayı değiştirmek:** aynı adlarla üzerine yazmak yeterli; süreler koddan değil dosyalardan okunur.
+
+Ölçüm (editörde, 2 Ara): ilk görüntü sesin 0,000. saniyesinde; görüntü − ses ortalama −51 ms (12 kare/sn'de bir kare 83 ms
+ekranda kaldığı için beklenen ortalama −42 ms), en kötü −155 ms (141 ms'lik tek bir takılma karesinde); son kare 265/265;
+tam siyah 22,67 sn, menüye geçiş 24,01 sn. Build'de ve Windows'ta denenmedi.
