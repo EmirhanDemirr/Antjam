@@ -1,0 +1,221 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4f175b5c09fb4a0ba9638ea29517f1c, type: 3}
+  m_Name: FlightAudioSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Antjam.Audio.FlightAudioSettings
+  airspeedForFull: 36
+  windForFull: 30
+  updraftForFull: 15
+  loadForFull: 30
+  idleVortex: 0
+  windVolume: 0.6
+  musicVolume: 0.62
+  musicFadeSeconds: 2.5
+  forestLoop: {fileID: 8300000, guid: ba7c9ccebb69d4494b68a4e7021ad820, type: 3}
+  forestGain: 1
+  forestAtFullSpeed: 0.3
+  forestAtTop: 0.4
+  introWindGain: 0.6
+  windEaseSeconds: 2
+  synth:
+    master: 1
+    body: 0.85
+    airflow: 0.8
+    whistle: 0.6
+    fabric: 1
+    wood: 1
+    metal: 1
+    damage: 1
+    updraft: 0.8
+    flap: 1
+    pit: 1
+    bodyCutoffHz: 80
+    bodyCutoffRiseHz: 140
+    subHz: 42
+    subGain: 0.7
+    airCutoffLowHz: 220
+    airCutoffHighHz: 2800
+    airCurve: 1.35
+    gustDepth: 0.5
+    whistleFromSpeed: 0.4
+    whistleLowHz: 520
+    whistleHighHz: 1500
+    whistleQ: 28
+    flutterLowHz: 9
+    flutterHighHz: 30
+    creaksPerSecond: 2.2
+    metalHz0: 412
+    metalHz1: 1108
+    metalHz2: 1873
+    metalHz3: 2954
+    metalQ: 260
+    pingsPerSecond: 3
+    rattlesPerSecond: 45
+    pitLowHz: 65.4
+    pitFifthHz: 98
+    pitMoanHz: 392
+    pitAirHz: 260
+    focusCutoffHz: 700
+    focusGain: 0.4
+    smoothingSeconds: 0.08
+  moments:
+    master: 1
+    sonicBurst: 1
+    falconStrike: 1
+    impact: 1
+    pullUp: 1
+    nearMiss: 1
+    boost: 1
+    comboNote: 0.55
+    comboBreak: 1
+    wingBreak: 1
+    splash: 1
+    land: 1
+    sonicCharge: 1
+  recordingsReplaceSynth: 1
+  sonicDuck: 0.85
+  sonicDuckSeconds: 1.4
+  comboFullSteps: 8
+  autoSonic: 1
+  sonicChargeFromSpeed: 24
+  sonicSpeed: 31
+  sonicRearmSpeed: 22
+  autoNearMiss: 1
+  nearMissMinSpeed: 18
+  nearMissDistance: 3.2
+  loops: []
+  music: []
+  musicSets:
+  - name: first
+    tier: 0
+    bars: 6
+    gain: 1
+    stems:
+    - name: synth_reverb
+      clip: {fileID: 8300000, guid: 20e963ad8bdc147d586d3142cc0288da, type: 3}
+      gain: 1
+      from: 0
+      to: 0
+      pass: 0
+    - name: synth
+      clip: {fileID: 8300000, guid: 8eaad0bf306514195b4d629e6b075343, type: 3}
+      gain: 1
+      from: 0.2
+      to: 0.4
+      pass: 0
+    - name: bass
+      clip: {fileID: 8300000, guid: 5d3395a8d62d1441f8e956a84fe96656, type: 3}
+      gain: 1
+      from: 0.5
+      to: 0.6
+      pass: 0
+    - name: drums
+      clip: {fileID: 8300000, guid: 19eee200a90694b69b213806a7db26a1, type: 3}
+      gain: 1
+      from: 0.62
+      to: 0.75
+      pass: 0
+  - name: high_a
+    tier: 1
+    bars: 16
+    gain: 0.85
+    stems:
+    - name: drums
+      clip: {fileID: 8300000, guid: 1e446bcd5f7b1429d892b09e6713b442, type: 3}
+      gain: 1
+      from: 0.55
+      to: 0.75
+      pass: 0
+    - name: bass
+      clip: {fileID: 8300000, guid: 13b9f6c5f2f6441b797c65b7026c3745, type: 3}
+      gain: 1
+      from: 0.25
+      to: 0.4
+      pass: 0
+    - name: synth
+      clip: {fileID: 8300000, guid: 35e0d78e0c4b94f85af72bb0c9839e67, type: 3}
+      gain: 1
+      from: 0
+      to: 0
+      pass: 0
+  - name: high_b
+    tier: 1
+    bars: 16
+    gain: 0.85
+    stems:
+    - name: drums
+      clip: {fileID: 8300000, guid: c08e0f3cff4454cc584d82f1250c07f0, type: 3}
+      gain: 1
+      from: 0.55
+      to: 0.75
+      pass: 0
+    - name: bass
+      clip: {fileID: 8300000, guid: 4b86939f0cdd7403895906237b63d87b, type: 3}
+      gain: 1
+      from: 0.25
+      to: 0.4
+      pass: 0
+    - name: synth
+      clip: {fileID: 8300000, guid: 99b76d8ccc990473cb1fcfa929cecc5b, type: 3}
+      gain: 1
+      from: 0
+      to: 0
+      pass: 0
+  - name: max
+    tier: 2
+    bars: 8
+    gain: 0.85
+    stems:
+    - name: drums
+      clip: {fileID: 8300000, guid: 110615a77f35748f89ebcdc27695c663, type: 3}
+      gain: 1
+      from: 0
+      to: 0
+      pass: 0
+    - name: bass
+      clip: {fileID: 8300000, guid: eef7ef94b4acc4d62b1374495dbdc6d3, type: 3}
+      gain: 1
+      from: 0
+      to: 0
+      pass: 0
+    - name: first_synth
+      clip: {fileID: 8300000, guid: 8eaad0bf306514195b4d629e6b075343, type: 3}
+      gain: 0.8
+      from: 0
+      to: 0
+      pass: 2
+  menuMusic: {fileID: 8300000, guid: ca61ad435561f4eb78d7c309ba1d31a6, type: 3}
+  menuMusicGain: 0.8
+  groundMusic: {fileID: 8300000, guid: 6848979b15e7d45c493c0790620c7cac, type: 3}
+  groundMusicGain: 0
+  calmSetOnGround: 0
+  menuFallFadeSeconds: 4.5
+  menuEndFadeSeconds: 0.8
+  musicCooldownSeconds: 20
+  menuScene: MainMenu
+  musicFlightAfter: 0.8
+  musicCalmAfter: 3
+  musicPeakOn: 0.8
+  musicPeakOff: 0.45
+  musicPeakHold: 12.8
+  musicPeakRelease: 10
+  musicPeakMaxSeconds: 25.6
+  musicPeakRestSeconds: 6.4
+  musicBuildSeconds: 16
+  musicEntryFade: 3
+  musicSwapAfterLoops: 2
+  musicSetFade: 0.4
+  musicStemFade: 1.5
+  musicDuck: 0.7
+  musicDuckSeconds: 1.8
+  rockRootHz: 261.63
+  rockScale: 000000000300000005000000070000000a000000i

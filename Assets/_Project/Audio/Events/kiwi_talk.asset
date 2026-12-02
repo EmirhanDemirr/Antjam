@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb051dd97bfea4637ae15faf9af24e35, type: 3}
+  m_Name: kiwi_talk
+  m_EditorClassIdentifier: GameAudio.Runtime::GameAudioToolkit.AudioEvent
+  clips:
+  - {fileID: 8300000, guid: 1388a783797094c728025c44b9c07832, type: 3}
+  - {fileID: 8300000, guid: 244bf5056a3564436a2d1efaac62dc2b, type: 3}
+  - {fileID: 8300000, guid: c90c109b951064f9ab291c799e577dee, type: 3}
+  - {fileID: 8300000, guid: 3eb415f67f09049cab6e70cd31c43901, type: 3}
+  volumeMin: 0.78
+  volumeMax: 0.92
+  pitchMinSemitones: -2
+  pitchMaxSemitones: 2.5
+  spatialBlend: 1
+  minDistance: 4
+  maxDistance: 45
+  rolloffMode: 0
+  loop: 0
+  mixerGroup: {fileID: 0}
+  cooldown: 0.12
+  maxVoices: 3
+  voiceStealMode: 0
+  avoidRepeat: 1
+  priority: 128
+  bpm: 0
+  firstBeatSeconds: 0

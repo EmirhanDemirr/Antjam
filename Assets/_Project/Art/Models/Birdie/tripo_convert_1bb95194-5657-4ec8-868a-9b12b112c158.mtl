@@ -1,0 +1,16 @@
+# Blender 5.0.1 MTL File: 'None'
+# www.blender.org
+
+newmtl tripo_mat_1bb95194-5657-4ec8-868a-9b12b112c158
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd tripo_image_1bb95194-5657-4ec8-868a-9b12b112c158_0_0.jpg
+map_Ns birdie_roughness.jpg
+map_Pr birdie_roughness.jpg
+map_refl birdie_metallic.jpg
+map_Pm birdie_metallic.jpg
+map_Bump -bm 1.000000 tripo_image_1bb95194-5657-4ec8-868a-9b12b112c158_0_3.jpg
