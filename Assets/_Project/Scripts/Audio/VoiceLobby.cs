@@ -314,7 +314,8 @@ namespace Antjam.Audio
                 var d = _draw[i];
                 var npc = d.tag.npc;
                 if (npc == null) continue;
-                if (!UIKit.WorldToGUI(_camera, npc.Position + Vector3.up * TagHeight, out Vector2 g)) continue;
+                // görünen (interpolasyonlu) gövdeyi izle: fizik konumu 50 Hz'de adım adım ilerler, plaka titremesin
+                if (!UIKit.WorldToGUI(_camera, npc.transform.position + Vector3.up * TagHeight, out Vector2 g)) continue;
                 if (g.x < -100f || g.x > UIKit.RefW + 100f || g.y < -50f || g.y > UIKit.RefH + 50f) continue;
 
                 float sc = Mathf.Lerp(1f, 0.62f, Mathf.InverseLerp(6f, 40f, d.distance));

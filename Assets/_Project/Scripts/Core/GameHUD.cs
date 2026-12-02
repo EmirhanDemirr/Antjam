@@ -160,6 +160,7 @@ namespace Antjam.Core
                 DrawStatus();
                 DrawWingCard();
                 DrawInventory();
+                DrawWingBadge();
                 DrawMoveCue();
                 DrawPrompt();
                 DrawFloaters();
@@ -215,20 +216,16 @@ namespace Antjam.Core
             float exit = game != null ? game.exitHeight : 214f;
             float x = MeterX;
 
-            // Arka gölge şeridi
-            UIKit.Round(new Rect(x - 22, MeterTop - 70, 44, MeterBottom - MeterTop + 120), new Color(0, 0, 0, 0.35f), 22);
-
-            // Çıkış: parlayan açıklık
-            float glow = 0.6f + 0.4f * Pulse(2.2f);
-            UIKit.Circle(new Vector2(x, MeterTop - 34), 20 + 4 * glow, new Color(1, 1, 1, 0.12f * glow));
-            UIKit.Circle(new Vector2(x, MeterTop - 34), 14, new Color(1, 1, 1, 0.95f));
-            UIKit.Ring(new Vector2(x, MeterTop - 34), 19, new Color(1, 1, 1, 0.5f), 2);
-            UIKit.Print(new Rect(x + 30, MeterTop - 52, 220, 36), "ÇIKIŞ  " + exit.ToString("0") + " m", sTiny, new Color(1, 1, 1, 0.85f));
-
-            // Ray: altı dolu (çıkılan), üstü boş
+            // Arka panel yok: tek çizgilik gösterge. Açık zeminde de okunsun diye rayın altında ince koyu kontur.
             float y = MeterY(altShown, exit);
-            UIKit.Round(new Rect(x - 3, MeterTop, 6, MeterBottom - MeterTop), new Color(1, 1, 1, 0.16f), 3);
-            UIKit.Round(new Rect(x - 3, y, 6, MeterBottom - y), new Color(1, 1, 1, 0.85f), 3);
+            UIKit.Round(new Rect(x - 5, MeterTop - 5, 10, MeterBottom - MeterTop + 10), new Color(0, 0, 0, 0.3f), 5);
+            UIKit.Round(new Rect(x - 3, MeterTop, 6, MeterBottom - MeterTop), new Color(1, 1, 1, 0.3f), 3);
+            UIKit.Round(new Rect(x - 3, y, 6, MeterBottom - y), new Color(1, 1, 1, 0.9f), 3);
+
+            // Çıkış: rayın tepesinde kısa kapak çizgisi + etiket
+            UIKit.Round(new Rect(x - 12, MeterTop - 6, 24, 6), new Color(0, 0, 0, 0.3f), 3);
+            UIKit.Round(new Rect(x - 10, MeterTop - 5, 20, 4), Color.white, 2);
+            UIKit.Print(new Rect(x + 18, MeterTop - 22, 220, 36), "ÇIKIŞ  " + exit.ToString("0") + " m", sTiny, new Color(1, 1, 1, 0.85f));
 
             // 25 m çentikleri
             for (float h = 25f; h < exit; h += 25f)
@@ -269,9 +266,7 @@ namespace Antjam.Core
             bool rising = kiwi.Velocity.y > 2.5f;
             float bob = rising ? 0f : Mathf.Sin(T * 3f) * 1.5f;
             var mk = new Vector2(x, y + bob);
-            UIKit.Circle(mk, 17, new Color(0, 0, 0, 0.5f));
-            UIKit.Circle(mk, 14, Color.white);
-            UIKit.Circle(mk, 10, UIKit.KiwiRed);
+            DrawKiwiMarker(mk, 46f);
             if (rising)
             {
                 for (int i = 0; i < 3; i++)
@@ -282,10 +277,17 @@ namespace Antjam.Core
             }
 
             // Yükseklik etiketi: işaretin yanında hap
-            var pill = new Rect(x + 26, y - 22, 116, 44);
-            UIKit.Round(pill, new Color(0.04f, 0.04f, 0.04f, 0.85f), 22);
-            UIKit.Print(new Rect(pill.x + 14, pill.y, 70, pill.height), altShown.ToString("0"), St(sMid, 30, TextAnchor.MiddleRight), Color.white, false);
-            UIKit.Print(new Rect(pill.x + 86, pill.y + 4, 30, pill.height), "m", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
+            // arka plan yok: gölgeli/konturlu yazı her zeminde okunur
+            var pill = new Rect(x + 24, y - 22, 116, 44);
+            var numSt = St(sMid, 30, TextAnchor.MiddleLeft);
+            var numR = new Rect(pill.x, pill.y, 80, pill.height);
+            var ink = new Color(0.08f, 0.06f, 0.05f, 0.85f);
+            for (int dx = -2; dx <= 2; dx += 2)
+                for (int dy = -2; dy <= 2; dy += 2)
+                    if (dx != 0 || dy != 0) UIKit.Print(new Rect(numR.x + dx, numR.y + dy, numR.width, numR.height), altShown.ToString("0"), numSt, ink, false);
+            UIKit.Print(numR, altShown.ToString("0"), numSt, Color.white, false);
+            float numW = numSt.CalcSize(new GUIContent(altShown.ToString("0"))).x;
+            UIKit.Print(new Rect(pill.x + numW + 6, pill.y + 4, 30, pill.height), "m", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.85f));
 
             // Yeni zirve
             float ra = T - recordAt;
@@ -448,6 +450,146 @@ namespace Antjam.Core
                 var st = St(sMid, Mathf.RoundToInt(28 * Punch(age, 0.4f)), TextAnchor.MiddleCenter);
                 UIKit.Print(new Rect(x + 10f + g.res * 112f, y - 30 - age * 50, 64, 40), "+" + g.amount, st, new Color(1, 1, 1, 1f - Mathf.Clamp01((age - 0.8f) / 0.4f)));
             }
+            GUI.color = old;
+        }
+
+        // ------------------------------------------------ Kanat rozeti (sağ alt)
+        // Kanat yoksa / kırıksa: kanat üstünde kırmızı çarpı ("git, kanat al"). Varsa: tezgâhta çizdiğimiz kanadın 2B resmi.
+        Texture2D wingBadgeTex, wingPaintTex, wingEmoji;
+        Wings.WingDesign wingBadgeFor;
+        bool wingBadgeHad;
+        float wingBadgeChangedAt = -10f;
+
+        void DrawWingBadge()
+        {
+            var d = kiwi.Design;
+            bool has = d != null && !kiwi.WingsBroken;
+            if (d != wingBadgeFor || has != wingBadgeHad)
+            {
+                if (d != null && d != wingBadgeFor) wingBadgeTex = RenderWing(d, wingBadgeTex);
+                wingBadgeFor = d; wingBadgeHad = has;
+                wingBadgeChangedAt = T;
+            }
+            float sc = T - wingBadgeChangedAt < 0.6f ? Punch(T - wingBadgeChangedAt, 0.35f) : 1f;
+            var box = new Rect(UIKit.RefW - 470f, UIKit.RefH - 178f, 230f, 150f);
+            var c = box.center;
+            box = new Rect(c.x - box.width * 0.5f * sc, c.y - box.height * 0.5f * sc, box.width * sc, box.height * sc);
+            var old = GUI.color;
+
+            Texture2D art = d != null ? wingBadgeTex : (wingEmoji != null ? wingEmoji : (wingEmoji = Resources.Load<Texture2D>("Antjam/Emoji/emoji_wing")));
+            if (art != null)
+            {
+                var r = art == wingEmoji ? new Rect(c.x - 62f * sc, c.y - 62f * sc, 124f * sc, 124f * sc) : box;
+                // gölge
+                GUI.color = new Color(0f, 0f, 0f, old.a * 0.35f);
+                GUI.DrawTexture(new Rect(r.x + 3f, r.y + 6f, r.width, r.height), art, ScaleMode.ScaleToFit, true);
+                GUI.color = has ? old : new Color(old.r * 0.75f, old.g * 0.75f, old.b * 0.75f, old.a * 0.85f);
+                GUI.DrawTexture(r, art, ScaleMode.ScaleToFit, true);
+                GUI.color = old;
+            }
+            if (!has)
+            {
+                // kırmızı çarpı (beyaz konturlu), hafif nabız
+                float p = 1f + 0.06f * Pulse(3f);
+                float s = 46f * sc * p;
+                var a = new Vector2(c.x - s, c.y - s * 0.8f); var b = new Vector2(c.x + s, c.y + s * 0.8f);
+                var a2 = new Vector2(c.x - s, c.y + s * 0.8f); var b2 = new Vector2(c.x + s, c.y - s * 0.8f);
+                UIKit.Line(a, b, Color.white, 20f); UIKit.Line(a2, b2, Color.white, 20f);
+                UIKit.Line(a, b, UIKit.KiwiRed, 12f); UIKit.Line(a2, b2, UIKit.KiwiRed, 12f);
+                string hint = d == null ? "kanat yok — Usta'ya git" : "kanat kırık — tezgâhta onar";
+                UIKit.Print(new Rect(box.x - 40f, box.yMax - 8f, box.width + 80f, 28f), hint, St(sTiny, 17, TextAnchor.MiddleCenter), Color.white);
+            }
+        }
+
+        /// <summary>Kanat çokgenini + boyasını (yazı dahil) 2B dokuya çizer: kök solda, uç sağda, hücum kenarı üstte; koyu kontur.</summary>
+        Texture2D RenderWing(Wings.WingDesign d, Texture2D reuse)
+        {
+            const int W = 230, H = 176;                       // MaxSpan : 2*MaxChord oranı (1.7 : 1.3)
+            const float pad = 6f;
+            var tex = reuse != null && reuse.width == W && reuse.height == H ? reuse
+                : new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "WingBadge", hideFlags = HideFlags.DontSave };
+            wingPaintTex = Wings.WingPaint.BuildTexture(d, false, wingPaintTex);
+            var paint = wingPaintTex.GetPixels32();
+            var poly = d.GetPolygon();
+            float sx = (W - 2f * pad) / Wings.WingDesign.MaxSpan, sy = (H - 2f * pad) / (2f * Wings.WingDesign.MaxChord);
+            float s = Mathf.Min(sx, sy);
+            var pts = new Vector2[poly.Length];
+            for (int i = 0; i < poly.Length; i++) pts[i] = new Vector2(pad + poly[i].x * s, H * 0.5f + poly[i].y * s);
+            var px = new Color32[W * H];
+            var ink = new Color(0.12f, 0.08f, 0.06f, 1f);
+            const float edge = 2.6f;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    bool inside = InPoly(pts, p);
+                    float dist = EdgeDist(pts, p);
+                    Color col;
+                    if (inside)
+                    {
+                        if (dist < edge) col = ink;
+                        else
+                        {
+                            var w = new Vector2((p.x - pad) / s, (p.y - H * 0.5f) / s);
+                            var cell = Wings.WingPaint.WorldToCell(w);
+                            col = paint[cell.y * Wings.WingPaint.GW + cell.x];
+                            col.a = 1f;
+                            if (dist < edge + 1f) col = Color.Lerp(ink, col, dist - edge);
+                        }
+                    }
+                    else if (dist < 1.2f) { col = ink; col.a = 1f - dist / 1.2f; }
+                    else col = new Color(0f, 0f, 0f, 0f);
+                    px[y * W + x] = col;
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false);
+            return tex;
+        }
+
+        static bool InPoly(Vector2[] poly, Vector2 p)
+        {
+            bool c = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                if ((poly[i].y > p.y) != (poly[j].y > p.y) && p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x) c = !c;
+            return c;
+        }
+
+        static float EdgeDist(Vector2[] poly, Vector2 p)
+        {
+            float best = float.MaxValue;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+            {
+                Vector2 a = poly[j], b = poly[i], ab = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+                best = Mathf.Min(best, (a + ab * t - p).magnitude);
+            }
+            return best;
+        }
+
+        /// <summary>Çizelgedeki "sen buradasın" işareti: kırmızı kiwi silueti, beyaz kontur + gölge (icon_ground.png).</summary>
+        static void DrawKiwiMarker(Vector2 c, float size)
+        {
+            var icon = Icon(3);
+            if (icon == null)
+            {
+                UIKit.Circle(c, 14, Color.white);
+                UIKit.Circle(c, 10, UIKit.KiwiRed);
+                return;
+            }
+            var old = GUI.color;
+            var r = new Rect(c.x - size * 0.5f, c.y - size * 0.5f, size, size);
+            GUI.color = new Color(0f, 0f, 0f, old.a * 0.45f);
+            GUI.DrawTexture(new Rect(r.x + 1.5f, r.y + 3f, r.width, r.height), icon, ScaleMode.ScaleToFit, true);
+            GUI.color = new Color(1f, 1f, 1f, old.a);
+            const float o = 2.5f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 0.25f;
+                GUI.DrawTexture(new Rect(r.x + Mathf.Cos(a) * o, r.y + Mathf.Sin(a) * o, r.width, r.height), icon, ScaleMode.ScaleToFit, true);
+            }
+            // doku krem renkli: kırmızıya boyamak için krem→beyaz farkını telafi eden hafif açık ton
+            GUI.color = new Color(UIKit.KiwiRed.r * 1.05f, UIKit.KiwiRed.g * 1.1f, UIKit.KiwiRed.b * 1.15f, old.a);
+            GUI.DrawTexture(r, icon, ScaleMode.ScaleToFit, true);
             GUI.color = old;
         }
 

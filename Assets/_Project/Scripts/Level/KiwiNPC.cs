@@ -41,6 +41,9 @@ namespace Antjam.Level
         KiwiLook look;
         Rigidbody rb;
         Vector3 pos, vel, home, target;
+        // Görsel dönüş: transform'a doğrudan yazılmaz. Interpolasyonlu kinematik gövdede transform yazmak fizik pozunu
+        // eski görüntü konumuna geri senkronlayıp MovePosition hedefini iptal edebiliyor (model geride kalıp ışınlanıyordu).
+        Quaternion rot = Quaternion.identity;
         float homeRadius, timer, yaw, tumble, peck;
         Vector3 tumbleAxis;
         bool alertPending;
@@ -71,6 +74,8 @@ namespace Antjam.Level
             tumbleAxis = Random.onUnitSphere;
             transform.position = pos;
             rb.position = pos;
+            rot = transform.rotation;
+            rb.rotation = rot;
             Enter(s);
             if (s == State.Falling) vel = new Vector3(Random.Range(-2f, 2f), -Random.Range(2f, 8f), Random.Range(-2f, 2f));
         }
@@ -117,6 +122,7 @@ namespace Antjam.Level
                 case State.Flying: Fly(dt); break;
                 case State.Dancing: Dance(dt); break;
             }
+            rb.MoveRotation(rot);
             rb.MovePosition(pos);
         }
 
@@ -162,7 +168,7 @@ namespace Antjam.Level
             vel = new Vector3(v.x, vel.y, v.z);
 
             Vector3 fwd = new Vector3(-Mathf.Sin(flyAngle), 0f, Mathf.Cos(flyAngle));
-            transform.rotation = Quaternion.LookRotation(fwd) * Quaternion.Euler(-6f, 0f, 24f); // içe yatış
+            rot = Quaternion.LookRotation(fwd) * Quaternion.Euler(-6f, 0f, 24f); // içe yatış
             if (look != null) { look.flying = 1f; look.run = 0f; }
             if (rig != null)
             {
@@ -211,7 +217,7 @@ namespace Antjam.Level
             float hop = Mathf.Abs(Mathf.Sin(beat * Mathf.PI)) * 0.45f;
             pos.y = groundY + hop;
             yaw += 180f * dt;
-            transform.rotation = Quaternion.Euler(Mathf.Sin(beat * Mathf.PI * 2f) * 15f, yaw, Mathf.Sin(beat * Mathf.PI) * 12f);
+            rot = Quaternion.Euler(Mathf.Sin(beat * Mathf.PI * 2f) * 15f, yaw, Mathf.Sin(beat * Mathf.PI) * 12f);
             if (look != null) { look.flying = 0.3f; look.run = 1f; look.runCadence = 15f; }
             if (Time.time >= danceUntil) { pos.y = groundY; Enter(State.Idle); }
         }
@@ -267,7 +273,7 @@ namespace Antjam.Level
             }
             pos += step;
             tumble += dt * 420f;
-            transform.rotation = Quaternion.AngleAxis(tumble, tumbleAxis);
+            rot = Quaternion.AngleAxis(tumble, tumbleAxis);
             if (look != null) { look.flying = 1f; look.run = 1f; look.runCadence = 26f; } // çaresizce çırpınır
         }
 
@@ -283,7 +289,7 @@ namespace Antjam.Level
             pos += dir * 1.8f * dt;
             pos.y = Lake.SurfaceY - 0.08f + Mathf.Sin(Time.time * 3f + SpawnTime) * 0.03f;
             Face(dir, dt);
-            transform.rotation = Quaternion.Euler(0, yaw, Mathf.Sin(Time.time * 2f + SpawnTime) * 6f);
+            rot = Quaternion.Euler(0, yaw, Mathf.Sin(Time.time * 2f + SpawnTime) * 6f);
             if (look != null) { look.flying = 0f; look.run = 0.5f; look.runCadence = 9f; }
 
             if (!Lake.IsInWater(pos + Vector3.down * 0.2f) || r > colony.LakeRadius + 1f)
@@ -301,7 +307,7 @@ namespace Antjam.Level
             timer -= dt;
             float wobble = Mathf.Sin(Time.time * 12f) * 18f * Mathf.Clamp01(timer);
             yaw += 220f * dt * Mathf.Clamp01(timer);
-            transform.rotation = Quaternion.Euler(wobble, yaw, wobble * 0.5f);
+            rot = Quaternion.Euler(wobble, yaw, wobble * 0.5f);
             if (look != null) { look.flying = Mathf.MoveTowards(look.flying, 0f, dt * 3f); look.run = 0f; }
             if (timer <= 0f) Enter(State.Idle);
         }
@@ -324,7 +330,7 @@ namespace Antjam.Level
                 peck += dt * 6f;
                 pitch = Mathf.Max(0f, Mathf.Sin(peck)) * 35f; // gagalama
             }
-            transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+            rot = Quaternion.Euler(pitch, yaw, 0f);
 
             if (talking) { timer = 1f; return; }
             if (timer <= 0f && PickTarget()) Enter(State.Walking);
@@ -349,7 +355,7 @@ namespace Antjam.Level
             }
             else { Enter(State.Idle); return; } // kenar, uçurum ya da su: dur
 
-            transform.rotation = Quaternion.Euler(0f, yaw, Mathf.Sin(Time.time * 14f) * 4f);
+            rot = Quaternion.Euler(0f, yaw, Mathf.Sin(Time.time * 14f) * 4f);
             if (look != null) { look.flying = 0f; look.run = 0.45f; look.runCadence = 12f; }
         }
 
@@ -361,7 +367,7 @@ namespace Antjam.Level
             if (pos.y <= groundY) { pos.y = groundY; hopV = 0f; }
 
             Face(alertSource - pos, dt * 2f);
-            transform.rotation = Quaternion.Euler(-12f, yaw, 0f); // başını kaldırıp bakar
+            rot = Quaternion.Euler(-12f, yaw, 0f); // başını kaldırıp bakar
             if (look != null) { look.flying = 0f; look.run = hopV > 0f ? 0.6f : 0f; look.runCadence = 18f; }
 
             timer -= dt;

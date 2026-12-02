@@ -33,7 +33,7 @@ namespace Antjam.Level
 
         [Header("Uçan kiwiler")]
         [Tooltip("Aynı anda girdapta uçmaya çalışan kiwi sayısı")]
-        public int flyerCount = 4;
+        public int flyerCount = 6;   // aynı anda havada olmaya çalışan kiwi sayısı
         public Material wingMaterial;
 
         [Header("Optimizasyon")]
@@ -114,10 +114,11 @@ namespace Antjam.Level
             // Uçmaya çalışan kiwiler: eksilince yerdeki biri kanat takıp havalanır
             if (Time.time >= nextFlyerCheck)
             {
-                nextFlyerCheck = Time.time + UnityEngine.Random.Range(8f, 16f);
                 int flying = 0;
                 foreach (var k in npcs) if (k.CurrentState == KiwiNPC.State.Flying) flying++;
                 if (flying < flyerCount) TakeOffSomeone();
+                // eksik varsa çabuk tamamla, gökyüzü doluysa seyrek bak
+                nextFlyerCheck = Time.time + (flying + 1 < flyerCount ? UnityEngine.Random.Range(2.5f, 4.5f) : UnityEngine.Random.Range(8f, 16f));
             }
 
             AirCollisions();

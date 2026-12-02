@@ -12,7 +12,7 @@ namespace Antjam.Survival
     ///  - Hedef satırı (sol üst, durum başlığının altında): her an "şimdi ne yapmalıyım" — göl → malzeme (eksikler sayıyla)
     ///    → tezgâh → havalan → sıradaki tezgâh/çıkış. Hedef tamamlanınca satır yeşil tikle zıplar.
     ///  - İşaretçi: hedef bir tezgâhsa ekrandayken üstünde mesafe, ekran dışındayken kenarda yönü gösteren ok.
-    ///  - Hoş geldin kiwisi: kıyıya ilk çıkışta en yakın kiwi 👋❤️ ile yanına gelir, 2 kumaş + 1 odun hediye eder.
+    ///  - Hoş geldin kiwisi: kıyıya ilk çıkışta en yakın kiwi 👋❤️ ile yanına gelir; 1 odun + 2 kumaş yazısız, tek tek envantere düşer.
     /// Oyun sahnesinde (GameManager) kendiliğinden kurulur.
     /// </summary>
     public class Onboarding : MonoBehaviour
@@ -381,16 +381,16 @@ namespace Antjam.Survival
 
         System.Collections.IEnumerator Gift(KiwiNPC from)
         {
-            yield return new WaitForSeconds(1.6f);
+            // Yazı/duyuru yok: malzemeler envantere tek tek "tık tık tık" düşer (HUD ikonu her birinde zıplar)
+            yield return new WaitForSeconds(0.5f);
             var inv = Inventory.Instance;
-            if (inv != null) { inv.Add(Resource.Fabric, 2); inv.Add(Resource.Wood, 1); }
-            if (hud != null)
+            if (inv == null) yield break;
+            foreach (var r in new[] { Resource.Wood, Resource.Fabric, Resource.Fabric })
             {
-                Vector3 at = from != null ? from.Position : kiwi.transform.position;
-                hud.FloatText(at + Vector3.up * 0.6f, "Hoş geldin hediyesi!", true);
-                hud.FloatText(kiwi.transform.position, "+2 Kumaş  +1 Odun");
+                inv.Add(r, 1);
+                Audio.FlightAudio.UiClick();
+                yield return new WaitForSeconds(0.22f);
             }
-            if (from != null) EmoteSystem.Instance?.Show(from.transform, 1f, "smile", "sparkle");
         }
 
         // ------------------------------------------------------------ hedef

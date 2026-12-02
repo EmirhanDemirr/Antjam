@@ -58,7 +58,8 @@ namespace Antjam.Cosmetics
             new CosmeticItem { id = "crown", name = "Taç", slot = Slot.Head, metal = 2,
                 pos = new Vector3(0f, 0.6f, -0.02f), euler = new Vector3(-4f, 0f, 3f), scale = 0.88f, build = Crown },
             new CosmeticItem { id = "mustache", name = "Bıyık", slot = Slot.Face, fabric = 1,
-                pos = new Vector3(0f, -0.1f, 0.46f), euler = new Vector3(10f, 0f, 0f), scale = 0.62f, build = Mustache },
+                // gaga kökünün üstü (Kiwi.fbx: z 0.5'te gaga y -0.07..0.11, x ±0.09): orta kalın kısım gaganın sırtına oturur
+                pos = new Vector3(0f, 0.085f, 0.5f), euler = new Vector3(-6f, 0f, 0f), scale = 0.6f, build = Mustache },
             new CosmeticItem { id = "bowtie", name = "Papyon", slot = Slot.Neck, wood = 1, fabric = 1,
                 pos = new Vector3(0f, -0.43f, 0.36f), euler = new Vector3(15f, 0f, 0f), scale = 0.55f, build = BowTie },
         };
