@@ -78,3 +78,22 @@ Merge ederken bu dosyalarda çakışma olabilir.
 - `Core/CameraRig.cs`: kiwi bir karede hızının açıklayamayacağı kadar yer değiştirirse (kayadan dışarı itilme vb.) kamera farkı emip
   `jumpSmoothTime` (0,25 sn) içinde yumuşakça yetişir. `jumpMaxDistance` (12 m) üstü sıçramalar ışınlanma sayılır, doğrudan geçer.
 - `Gameplay/Moves/MovesFx.cs`: `FovPunch` artık FOV'u tek karede değil ~0,08 sn'de açar (bütün çarpma/sonic/falcon efektleri).
+
+## Malzeme dengesi, gagalama, kanat boyama, göle dağılan düşüş (Emir, `dev/emir`)
+
+- **Malzeme terazi dengesi** (`Wings/WingDesign.cs` → `WingMaterials` tablosu): metal hızlı ivmelenir (itki 1,5×) ama çabuk yorar
+  (enerji 1,7×), kayada az sersemler ve kayayı kolay kırar; kumaş yavaş ivmelenir ama idareli (enerji 0,6×), süzülürken havada asılı
+  kalır, çeviktir; odun dengeli. Uygulandığı yerler: `FlightAssist.cs` (itki/enerji/süzülme), `KiwiController.cs` (dönüş),
+  `RockObstacle.cs` (sersemleme/kırma). Tezgâhta "MALZEME DENGESİ" çubukları.
+- **Gagalayarak toplama** (`Survival/PeckHarvest.cs`, kiwiye kendiliğinden eklenir): yerdeyken sol tık → gaga; ağaç 4, saz 2,
+  hurda 2 vuruşta toplanır. E ile toplama aynen çalışır. **`Inventory.Unlimited` varsayılanı artık `false`**: malzemeler toplanıp
+  kanat yaparken harcanıyor (test için F4 hâlâ sınırsız modu açar).
+- **Kanat boyama ve yazı** (`Wings/WingPaint.cs`): tezgâhta ŞEKİL / BOYA / YAZI sekmeleri. 6 renk kalıbı, fırça/silgi/kova/şerit,
+  12 karakterlik 5×7 piksel yazı (Türkçe harfler dahil). Boya ve yazı oyunda kanat dokusu olarak görünür; yazı sol kanatta aynalanır.
+  Kanatlar siyah-beyaz filtreden sonra çizilir, boyalar renkli kalır (`WingPaint.KeepColorsInBW`). Kanat UV'si boya ızgarasıyla hizalandı.
+  Akış adım adım: Şekil → Boya → Yazı → Yap ve tak (Enter / büyük buton bir sonraki adıma geçer).
+- **Göle dağılan düşüş**: oyuncu (`GameManager.introLandingSpread`) ve koloni kiwileri (`KiwiColony.fallSpread`) artık göl
+  merkezine değil gölün rastgele bir yerine düşer. 0-0 = eski davranış.
+
+**Takıma not:** Değişen ortak dosyalar: `FlightAssist.cs`, `KiwiController.cs`, `RockObstacle.cs`, `WingDesign.cs`, `WingDesignerUI.cs`,
+`WingRig.cs`, `WingMeshBuilder.cs`, `Harvestable.cs`, `Inventory.cs`, `KiwiColony.cs`, `KiwiNPC.cs`, `GameManager.cs`.
