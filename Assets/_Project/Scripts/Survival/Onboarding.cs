@@ -92,15 +92,15 @@ namespace Antjam.Survival
         // ------------------------------------------------------------ Usta Kiwi: hediye kanat + kısa anlatım
         static readonly (string text, string[] emote)[] GiftTalk =
         {
-            ("Kiwi çukuruna hoş geldin!", new[] { "wave" }),
-            ("Çıkmak için uç. Al, hediye kanat!", new[] { "wing", "sparkle" }),
+            ("Merhaba, kiwi!", new[] { "wave", "smile" }),
+            ("Kanat. Hediye. Uç!", new[] { "wing", "sparkle", "wind" }),
         };
 
         // (Emir) Hediye kanat temel eğitimden sonra dağılır; Usta malzemelerin işini anlatır, oyuncu kendi kanadını yapar
         static readonly (string text, string[] emote)[] MaterialTalk =
         {
-            ("Eyvah! Kanat kırık. Sen yeni kanat yap!", new[] { "sad", "wing" }),
-            ("Odun sağlam. Metal hızlı ama ağır. Kumaş hafif. İşaretlileri topla!", new[] { "wood", "metal", "fabric" }),
+            ("Eyvah! Kanat kırık!", new[] { "exclaim", "wing", "sad" }),
+            ("Odun! Metal! Kumaş!", new[] { "wood", "metal", "fabric" }),
         };
 
         const float GiftLineTime = 3.2f;
@@ -285,7 +285,7 @@ namespace Antjam.Survival
             float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((LineTime - age) / 0.25f + (giftLine < talk.Length - 1 ? 1f : 0f));
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, a);
-            var r = new Rect(UIKit.RefW * 0.5f - 520f, UIKit.RefH - 190f, 1040f, 112f);
+            var r = new Rect(UIKit.RefW * 0.5f - 520f, UIKit.RefH - 206f, 1040f, 172f);
             UIKit.Round(new Rect(r.x, r.y + 6f, r.width, r.height), new Color(0f, 0f, 0f, 0.3f), 22f);
             UIKit.Round(r, new Color(0.05f, 0.04f, 0.03f, 0.9f), 22f);
             // usta rozeti: kızıl daire + çekiç
@@ -304,13 +304,13 @@ namespace Antjam.Survival
             // daktilo efekti: yazı harf harf belirir
             string full = talk[giftLine].text;
             int n = Mathf.Clamp(Mathf.FloorToInt(age * 55f), 0, full.Length);
-            UIKit.Print(new Rect(r.x + 112f, r.y + 38f, r.width - 140f, 64f), full.Substring(0, n), stTalk, Color.white, false);
+            UIKit.Print(new Rect(r.x + 112f, r.y + 96f, r.width - 140f, 66f), full.Substring(0, n), stTalk, Color.white, false);
             // ilerleme noktaları + ipucu
             for (int i = 0; i < talk.Length; i++)
                 UIKit.Circle(new Vector2(r.xMax - 150f + i * 14f, r.yMax - 16f), 4f, i <= giftLine ? Color.white : new Color(1f, 1f, 1f, 0.25f));
             if (talk != GiftTalk) UIKit.Print(new Rect(r.xMax - 330f, r.yMax - 28f, 160f, 24f), "Enter: geç", stTalkHint, new Color(1f, 1f, 1f, 0.5f), false);
-            // (Emir) satırla ilgili emojiler kutunun üstünde
-            EmojiStrip.Draw(new Rect(r.x + 112f, r.y - 78f, Mathf.Min(r.width - 300f, talk[giftLine].emote.Length * 180f), 62f), talk[giftLine].emote, 50f, age);
+            // (Emir) satırla ilgili emojiler kutunun içinde: ismin altında, sözün üstünde
+            EmojiStrip.Draw(new Rect(r.x + 112f, r.y + 44f, Mathf.Min(r.width - 300f, talk[giftLine].emote.Length * 110f), 48f), talk[giftLine].emote, 42f, age);
             GUI.color = old;
         }
         GUIStyle stTalkName, stTalk, stTalkHint;
