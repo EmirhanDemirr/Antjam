@@ -146,7 +146,7 @@ namespace Antjam.Survival
             if (target == null || !target.Available || (target.Point - transform.position).magnitude > target.radius + extraReach + 0.5f)
             {
                 // Boşa gagaladı: küçük toz
-                MovesFx.Fragments(beak, transform.forward, new Color(0.75f, 0.75f, 0.75f, 0.8f), 0.05f);
+                MovesFx.PeckBits(beak, Vector3.up * 0.5f - transform.forward, new Color(0.75f, 0.75f, 0.75f, 0.8f), true);
                 return;
             }
 
@@ -160,7 +160,7 @@ namespace Antjam.Survival
 
             Color c = MaterialColor(target.ResourceType);
             Vector3 contact = Vector3.Lerp(beak, target.Point + Vector3.up * 0.4f, 0.5f);
-            MovesFx.Fragments(contact, -transform.forward + Vector3.up * 0.6f, c, 0.08f);
+            MovesFx.PeckBits(contact, -transform.forward + Vector3.up * 0.6f, c);
             PlaySound(target.ResourceType, contact);
             if (game != null && game.cameraRig != null) game.cameraRig.Shake(0.03f);
 

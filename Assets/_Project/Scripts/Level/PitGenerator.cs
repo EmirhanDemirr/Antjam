@@ -28,6 +28,14 @@ namespace Antjam.Level
         public int seed = 7;
         public int segments = 72;
         public int rings = 48;
+        [Tooltip("Duvar kat kat geri çekilen kaya katmanlarından oluşur (raf gibi çıkıntılar)")]
+        public float strataHeight = 7f;
+        [Tooltip("Katman çıkıntısının derinliği (m)")]
+        public float strataDepth = 1.5f;
+        [Tooltip("Dikey yarıkların derinliği (m)")]
+        public float crevices = 1.2f;
+        [Tooltip("Duvarda katmanlı kaya shader'ı (Resources/Antjam/M_PitWall) kullan")]
+        public bool cliffMaterial = true;
 
         [Header("Materyaller")]
         public Material wallMaterial;
@@ -51,7 +59,16 @@ namespace Antjam.Level
             Clear();
             generated = new GameObject("_Generated") { hideFlags = HideFlags.DontSave | HideFlags.NotEditable };
             generated.transform.SetParent(transform, false);
-            CreatePart("Wall", BuildWall(), wallMaterial);
+            var cliff = cliffMaterial ? Resources.Load<Material>("Antjam/M_PitWall") : null;
+            var wall = CreatePart("Wall", BuildWall(), cliff != null ? cliff : wallMaterial);
+            if (cliff != null)
+            {
+                var mpb = new MaterialPropertyBlock();
+                mpb.SetFloat("_PitBaseY", transform.position.y);
+                mpb.SetFloat("_PitHeight", height);
+                mpb.SetFloat("_LayerHeight", strataHeight);
+                wall.GetComponent<MeshRenderer>().SetPropertyBlock(mpb);
+            }
             var floor = BuildFloor();
             CreatePart("Floor", floor, floorMaterial);
             if (decorate && floorMaterial != null) BuildGrass(floor);
@@ -80,15 +97,17 @@ namespace Antjam.Level
             return m;
         }
 
-        Mesh grassMesh;
+        readonly System.Collections.Generic.List<Mesh> grassMeshes = new System.Collections.Generic.List<Mesh>();
 
         void BuildGrass(Mesh floor)
         {
             var random = new System.Random(seed ^ 1951);
             float Sample() => (float)random.NextDouble();
-            var vertices = new System.Collections.Generic.List<Vector3>();
-            var windWeights = new System.Collections.Generic.List<Vector3>();
-            var indices = new System.Collections.Generic.List<int>();
+            // Optimizasyon: çimen 16 yön × 3 halka parçaya bölünür; ekran dışındaki parçalar hiç çizilmez (frustum culling)
+            const int Sectors = 16, Rings = 3;
+            var chunks = new GrassChunk[Sectors * Rings];
+            for (int q = 0; q < chunks.Length; q++) chunks[q] = new GrassChunk();
+            float maxR = bottomRadius + noiseAmplitude * 2f + 4f;
             var points = floor.vertices;
             var triangles = floor.triangles;
             for (int i = 0; i < triangles.Length; i += 3)
@@ -103,6 +122,10 @@ namespace Antjam.Level
                     Vector3 root = a + u * (b - a) + v * (c - a);
                     float radius = new Vector2(root.x, root.z).magnitude;
                     if (radius < lakeRadius + 4.5f || radius > WallRadius(Mathf.Atan2(root.z, root.x), 0f) + 0.3f) continue;
+                    float ang01 = (Mathf.Atan2(root.z, root.x) / (Mathf.PI * 2f) + 1f) % 1f;
+                    int ring = Mathf.Clamp(Mathf.FloorToInt((radius - lakeRadius) / Mathf.Max(1f, maxR - lakeRadius) * Rings), 0, Rings - 1);
+                    var ch = chunks[ring * Sectors + Mathf.Clamp(Mathf.FloorToInt(ang01 * Sectors), 0, Sectors - 1)];
+                    var vertices = ch.v; var windWeights = ch.w; var indices = ch.i;
                     for (int k = 0; k < 6; k++)
                     {
                         float angle = Sample() * Mathf.PI * 2f;
@@ -124,33 +147,51 @@ namespace Antjam.Level
                     }
                 }
             }
-            grassMesh = new Mesh { name = "Meadow tufts", hideFlags = HideFlags.DontSave, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            grassMesh.SetVertices(vertices);
-            grassMesh.SetUVs(0, windWeights);
-            grassMesh.SetTriangles(indices, 0);
-            grassMesh.RecalculateNormals();
-            var grass = new GameObject("Meadow grass") { hideFlags = HideFlags.DontSave };
-            grass.transform.SetParent(generated.transform, false);
-            grass.AddComponent<MeshFilter>().sharedMesh = grassMesh;
-            var renderer = grass.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = floorMaterial;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var root0 = new GameObject("Meadow grass") { hideFlags = HideFlags.DontSave };
+            root0.transform.SetParent(generated.transform, false);
+            for (int q = 0; q < chunks.Length; q++)
+            {
+                var ch = chunks[q];
+                if (ch.i.Count == 0) continue;
+                var mesh = new Mesh { name = "Meadow tufts " + q, hideFlags = HideFlags.DontSave, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.SetVertices(ch.v);
+                mesh.SetUVs(0, ch.w);
+                mesh.SetTriangles(ch.i, 0);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                grassMeshes.Add(mesh);
+                var grass = new GameObject("Grass_" + q) { hideFlags = HideFlags.DontSave };
+                grass.transform.SetParent(root0.transform, false);
+                grass.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = grass.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = floorMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        class GrassChunk
+        {
+            public readonly System.Collections.Generic.List<Vector3> v = new System.Collections.Generic.List<Vector3>();
+            public readonly System.Collections.Generic.List<Vector3> w = new System.Collections.Generic.List<Vector3>();
+            public readonly System.Collections.Generic.List<int> i = new System.Collections.Generic.List<int>();
         }
         void Clear()
         {
-            if (grassMesh != null) { if (Application.isPlaying) Destroy(grassMesh); else DestroyImmediate(grassMesh); }
+            foreach (var gm in grassMeshes) if (gm != null) { if (Application.isPlaying) Destroy(gm); else DestroyImmediate(gm); }
+            grassMeshes.Clear();
             if (generated == null) return;
             if (Application.isPlaying) Destroy(generated); else DestroyImmediate(generated);
             generated = null;
         }
 
-        void CreatePart(string name, Mesh mesh, Material mat)
+        GameObject CreatePart(string name, Mesh mesh, Material mat)
         {
             var go = new GameObject(name) { hideFlags = HideFlags.DontSave | HideFlags.NotEditable };
             go.transform.SetParent(generated.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = mat;
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return go;
         }
 
         /// <summary>Verilen açı (radyan) ve yükseklikte duvarın merkeze uzaklığı.</summary>
@@ -161,7 +202,23 @@ namespace Antjam.Level
             float nx = Mathf.Cos(angle) * 3f + seed * 13.1f, nz = Mathf.Sin(angle) * 3f + seed * 7.3f;
             float n = Mathf.PerlinNoise(nx + h * noiseScale, nz) - 0.5f;
             float n2 = Mathf.PerlinNoise(nx * 3f, h * noiseScale * 4f + nz) - 0.5f;
-            return r + (n * 2f + n2 * 0.6f) * noiseAmplitude;
+            r += (n * 2f + n2 * 0.6f) * noiseAmplitude;
+
+            // Tortul katmanlar: her katmanın altı dışarıda, üstü içeride → üstten bakınca raf gibi basamaklar
+            if (strataHeight > 0.5f && strataDepth > 0f && h > 1f)
+            {
+                float wav = (Mathf.PerlinNoise(Mathf.Cos(angle) * 2f + seed * 3.7f, Mathf.Sin(angle) * 2f + h * 0.01f) - 0.5f) * 0.8f;
+                float lw = h / strataHeight + wav;
+                float f = lw - Mathf.Floor(lw);
+                r += (0.5f - Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, f * 1.15f))) * strataDepth;
+            }
+            // Dikey yarıklar
+            if (crevices > 0f)
+            {
+                float cv = Mathf.PerlinNoise(angle * 18f + seed * 5.1f, h * 0.02f);
+                r += (1f - Mathf.Abs(cv * 2f - 1f)) * crevices - crevices * 0.5f;
+            }
+            return r;
         }
 
         /// <summary>Merkezden r uzaklıkta taban yüksekliği (yerel).</summary>
@@ -178,6 +235,8 @@ namespace Antjam.Level
 
         Mesh BuildWall()
         {
+            // Duvar daha sık örülür: katmanlar ve yarıklar görünsün
+            int segments = Mathf.Max(this.segments, 160), rings = Mathf.Max(this.rings, 170);
             int cols = segments + 1, rows = rings + 1;
             var v = new Vector3[cols * rows];
             var uv = new Vector2[v.Length];

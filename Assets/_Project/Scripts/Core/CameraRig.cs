@@ -44,6 +44,16 @@ namespace Antjam.Core
         [Tooltip("Bundan uzun sıçramalar ışınlanma sayılır, kamera doğrudan geçer (m)")]
         public float jumpMaxDistance = 12f;
 
+        [Header("Su çizgisi kamerası")]
+        [Tooltip("Yüzerken kamera su seviyesine iner, görüntü su üstü / su altı diye ikiye bölünür")]
+        public bool waterlineCamera = true;
+        [Tooltip("Kameranın su yüzeyine göre yüksekliği (m); 0 = tam ortadan böler")]
+        public float waterlineOffset = 0.02f;
+        [Tooltip("Suya girince kameranın dikey açısı (derece; 0 = tam su seviyesinden bakar)")]
+        public float waterEntryPitch = 3f;
+        float waterCamK;
+        bool wasSwimming;
+
         public Mode CurrentMode { get; private set; } = Mode.Follow;
 
         Camera cam;
@@ -173,6 +183,25 @@ namespace Antjam.Core
                         smoothRoll = Mathf.Lerp(smoothRoll, 0f, 1f - Mathf.Exp(-5f * dt));
                         transform.rotation = Quaternion.LookRotation(pivot - transform.position);
                         fovTarget = baseFov + target.SprintFactor * 12f; // koşu hissi
+
+                        // Yüzerken: kamera su yüzeyindeki bir pivotun etrafında, fareyle serbest döner.
+                        // Suya girince bakış su seviyesinden başlar (görüntü su çizgisinden ikiye bölünür, UnderwaterPostFX);
+                        // fareyle yukarı bakınca su üstü, aşağı bakınca su altı görünür.
+                        bool swimming = waterlineCamera && target.CurrentMode == KiwiController.Mode.Water && Level.Lake.Instance != null;
+                        if (swimming && !wasSwimming) orbitPitch = waterEntryPitch;
+                        wasSwimming = swimming;
+                        waterCamK = Mathf.MoveTowards(waterCamK, swimming ? 1f : 0f, dt * 1.5f);
+                        if (waterCamK > 0.001f && Level.Lake.Instance != null)
+                        {
+                            float k = Mathf.SmoothStep(0f, 1f, waterCamK);
+                            float wy = Level.Lake.SurfaceY + waterlineOffset + Mathf.Sin(Time.time * 1.3f) * 0.04f;
+                            Vector3 wPivot = new Vector3(p.x, wy, p.z);
+                            Vector3 wWant = wPivot - q * Vector3.forward * groundDistance;
+                            Vector3 wPos = Collide(wPivot, wWant);
+                            Quaternion wRot = Quaternion.LookRotation(wPivot - wPos);
+                            transform.position = Vector3.Lerp(transform.position, wPos, k);
+                            transform.rotation = Quaternion.Slerp(transform.rotation, wRot, k);
+                        }
                         smoothFwd = FlatForward();
                     }
                     if (blendT < 1f)

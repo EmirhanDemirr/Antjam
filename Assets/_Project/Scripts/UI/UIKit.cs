@@ -135,10 +135,17 @@ namespace Antjam.UI
             if (len < 0.01f) return;
             float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
             var m = GUI.matrix;
-            GUIUtility.RotateAroundPivot(ang, a);
+            RotateAround(ang, a);
             Rect(new Rect(a.x, a.y - width * 0.5f, len, width), c);
             GUI.matrix = m;
         }
+
+        /// <summary>
+        /// GUIUtility.RotateAroundPivot dönme merkezini ölçeklenmemiş ekran pikseli olarak bekler; biz 1920x1080 referans
+        /// koordinatında çiziyoruz. Merkezi mevcut GUI matrisiyle ekrana çevirip döndürür (ekran 1920 değilse kayma olmasın).
+        /// </summary>
+        public static void RotateAround(float angle, Vector2 pivot)
+            => GUIUtility.RotateAroundPivot(angle, GUI.matrix.MultiplyPoint3x4(pivot));
 
         public static void Bar(Rect r, float value01, Color fill)
         {

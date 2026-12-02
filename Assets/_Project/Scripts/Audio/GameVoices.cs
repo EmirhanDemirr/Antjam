@@ -166,8 +166,72 @@ namespace Antjam.Audio
 
         void OnLanded(Vector3 at, bool water, int count, bool isPlayer)
         {
+            // (Emirhan) Göle inen herkesi koloni sesleriyle karşılar: dalga kime ulaşırsa o kiwi seslenir
+            if (water) Greet(at, isPlayer);
             if (isPlayer || water) return;   // the player's own landing and the splashes are heard elsewhere
             FlightAudio.Hurt(at, 0.8f);
+        }
+
+        // ------------------------------------------------------------------ welcome chorus (Emirhan)
+        // Göle biri inince: halka dalgası her kiwiye ulaştığı anda (KiwiNPC.Alert ile aynı gecikme) o kiwi "kiwi_talk" der.
+        // Oyuncu inince daha kalabalık ve gür bir koro; koloniden biri inince birkaç yakın kiwi.
+        const float GreetRangePlayer = 45f, GreetRangeOther = 30f;
+        const int GreetersPlayer = 8, GreetersOther = 3;
+        const float GreetGap = 0.12f;            // iki ses arası en az: üst üste binip boğulmasın (viyyy korosu biraz örtüşsün)
+        float _nextOtherGreet;
+        readonly System.Collections.Generic.List<(float time, KiwiNPC npc)> _greetPick = new System.Collections.Generic.List<(float, KiwiNPC)>();
+
+        void Greet(Vector3 at, bool isPlayer)
+        {
+            float now = Time.time;
+            if (!isPlayer)
+            {
+                if (now < _nextOtherGreet) return;   // kiwi yağmurunda her inişe koro olmasın
+                _nextOtherGreet = now + 2.5f;
+            }
+            float range = isPlayer ? GreetRangePlayer : GreetRangeOther;
+            _greetPick.Clear();
+            foreach (var npc in _npcs)
+            {
+                if (npc == null) continue;
+                var st = npc.CurrentState;
+                if (st == KiwiNPC.State.Falling || st == KiwiNPC.State.Dazed || st == KiwiNPC.State.Flying) continue;
+                float d = Vector3.Distance(npc.Position, at);
+                if (d < 1.2f || d > range) continue;   // inen kiwinin kendisi değil
+                _greetPick.Add((d / RippleEffect.WaveSpeed + Random.Range(0.12f, 0.45f), npc));
+            }
+            if (_greetPick.Count == 0) return;
+            // Önce dalganın erken ulaştığı (yakın) kiwiler; aralarından rastgele birkaçı
+            _greetPick.Sort((a, b) => a.time.CompareTo(b.time));
+            int want = Mathf.Min(isPlayer ? GreetersPlayer : GreetersOther, _greetPick.Count);
+            int pool = Mathf.Min(_greetPick.Count, want * 2);
+            var chosen = _greetPick.GetRange(0, pool);
+            for (int i = chosen.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (chosen[i], chosen[j]) = (chosen[j], chosen[i]); }
+            chosen.RemoveRange(want, chosen.Count - want);
+            StartCoroutine(GreetRoutine(chosen, isPlayer));
+        }
+
+        System.Collections.IEnumerator GreetRoutine(System.Collections.Generic.List<(float time, KiwiNPC npc)> list, bool isPlayer)
+        {
+            list.Sort((a, b) => a.time.CompareTo(b.time));
+            float start = Time.time, last = -1f;
+            foreach (var (time, npc) in list)
+            {
+                float at = Mathf.Max(time, last + GreetGap);
+                last = at;
+                while (Time.time - start < at) yield return null;
+                if (npc == null) continue;
+                if (isPlayer && FlightAudio.Has(Sfx.KiwiViu))
+                {
+                    // Oyuncu göle girince: tiz, uzun "viyyyy" tezahüratı — yüksek sesli, kiwinin yerinden (yönünü duyarsın)
+                    var h = FlightAudio.Play(Sfx.KiwiViu, npc.Position, 1f);
+                    h.SetPitch(Random.Range(1.25f, 1.6f));
+                    h.SetVolume(Random.Range(1.1f, 1.35f) * FlightAudio.SfxVolume);
+                    continue;
+                }
+                float vol = isPlayer ? Random.Range(0.8f, 1f) : Random.Range(0.6f, 0.8f);
+                FlightAudio.Talk(npc.Position, vol, GreetGap * 0.8f);
+            }
         }
 
         void OnAirBonk(Vector3 at) { FlightAudio.Hurt(at, 0.9f); }

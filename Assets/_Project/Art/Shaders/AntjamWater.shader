@@ -18,6 +18,9 @@ Shader "Antjam/Water"
         _SwirlTwist ("Spiral kıvrımı", Float) = 5
         _SwirlStrength ("Spiral belirginliği", Range(0, 1)) = 0.55
         _FoamWidth ("Kıyı köpüğü genişliği (m)", Float) = 2.2
+        _ShoreFoam ("Kıyı çizgisi köpüğü", Range(0, 1)) = 0.9
+        _ShoreFoamWidth ("Kıyı köpük bandı (m)", Float) = 2.0
+        _ShoreFoamSpacing ("Kıyı dalgası aralığı (m)", Float) = 0.9
     }
     SubShader
     {
@@ -30,7 +33,7 @@ Shader "Antjam/Water"
         #pragma target 3.0
 
         fixed4 _ShallowColor, _DeepColor, _FoamColor;
-        float _ShoreRadius;
+        float _ShoreRadius, _ShoreFoam, _ShoreFoamWidth, _ShoreFoamSpacing;
         float _Radius, _Smoothness, _WaveScale, _WaveStrength, _SwirlSpeed, _SwirlArms, _SwirlTwist, _SwirlStrength, _FoamWidth;
         float4 _Center; // dünya uzayında göl merkezi (Lake yazar); w=0 ise nesne orijini kullanılır
 
@@ -98,9 +101,23 @@ Shader "Antjam/Water"
             col = lerp(col, fixed3(0.46, 0.51, 0.30), shore * 0.83);
             col = lerp(col, _FoamColor.rgb, foam * 0.24);
 
+            // Kıyı köpüğü (gerçek kıyı çizgisi _ShoreRadius boyunca): kıyıyı izleyen dalgalı köpük şeridi,
+            // kıyıya doğru gelip sönen ince dalga köpükleri ve kıyıya yakın kabarcıklar.
+            float t = _Time.y;
+            float n1 = saturate(gnoise(p * 2.3 + t * 0.25) * 0.5 + 0.5);
+            float n2 = saturate(gnoise(p * 7.0 - t * 0.6) * 0.5 + 0.5);
+            float edge = (_ShoreRadius - r) + (n1 - 0.5) * 0.6;           // >0: su tarafı, kıyıya uzaklık (m)
+            float inWater = step(0.0, edge);
+            float line1 = smoothstep(0.0, 0.18, edge) * (1.0 - smoothstep(0.3, 0.8, edge));
+            float wave = sin((edge + t * 0.55) * 6.2832 / _ShoreFoamSpacing);   // kıyıya doğru ilerler
+            float lap = smoothstep(0.7, 0.95, wave) * (1.0 - smoothstep(0.4, _ShoreFoamWidth, edge)) * smoothstep(0.3, 0.6, n1) * inWater;
+            float bubbles = smoothstep(0.7, 0.78, n2) * (1.0 - smoothstep(0.2, _ShoreFoamWidth * 0.8, edge)) * inWater;
+            float shoreFoam = saturate(line1 * 0.95 + lap * 0.75 + bubbles * 0.7) * _ShoreFoam;
+            col = lerp(col, _FoamColor.rgb, shoreFoam);
+
             o.Albedo = col;
             o.Metallic = 0;
-            o.Smoothness = lerp(_Smoothness, 0.35, foam);
+            o.Smoothness = lerp(_Smoothness, 0.35, max(foam, shoreFoam));
         }
         ENDCG
     }

@@ -143,7 +143,14 @@ namespace Antjam.Level
             // Kayanın kendi şeklinden gerçek parçalar: kiwinin gidiş yönüne savrulur, döner, küçülerek kaybolur
             var mf = GetComponent<MeshFilter>();
             if (mf == null || rend == null) return;
-            for (int i = 0; i < chunkCount; i++)
+
+            // (Emirhan) Kiwinin geçtiği çizgiden ikiye kesilir: düzlem uçuş yönünü içerir, yarılar iki yana ayrılır, anlık beyaz yanar
+            Vector3 side = Vector3.Cross(dir, Vector3.up);
+            if (side.sqrMagnitude < 0.01f) side = Vector3.Cross(dir, Vector3.right);
+            side = Quaternion.AngleAxis(Random.Range(-35f, 35f), dir) * side.normalized;
+            bool sliced = MeshSlicer.Slice(mf, rend.sharedMaterial, c, side, velocity, dir * 6f, 4f + radius);
+            int chunks = sliced ? Mathf.Max(2, chunkCount / 3) : chunkCount; // ikiye bölününce birkaç küçük kırıntı yeter
+            for (int i = 0; i < chunks; i++)
             {
                 var go = new GameObject("RockChunk");
                 go.transform.position = c + Random.insideUnitSphere * radius * 0.6f;

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace Antjam.Core
 {
@@ -132,10 +132,29 @@ namespace Antjam.Core
             pos = tr.localPosition;
         }
 
+        // Optimizasyon (görünürlük / uzaklık)
+        const float FarLod = 35f;
+        SkinnedMeshRenderer skin;
+        float stepDt;
+        int lodSalt;
+        void Awake() { lodSalt = Random.Range(0, 2); }
+
         void LateUpdate()
         {
             runPhase += Time.deltaTime * runCadence * (run > 0.01f ? 1f : 0f);
-            if (boneMode) { AnimateBones(); return; }
+            if (boneMode)
+            {
+                // Optimizasyon: ekranda görünmüyorsa kemik hesaplama yok; uzaktaysa iki karede bir (geçen süre biriktirilir)
+                stepDt += Time.deltaTime;
+                if (skin == null) skin = GetComponentInChildren<SkinnedMeshRenderer>();
+                if (skin != null && !skin.isVisible && lookWeight <= 0f) return;
+                var cam = Camera.main;
+                if (cam != null && ((Time.frameCount + lodSalt) & 1) == 1
+                    && (cam.transform.position - transform.position).sqrMagnitude > FarLod * FarLod) return;
+                AnimateBones();
+                stepDt = 0f;
+                return;
+            }
 
             // Eski model: uÃ§arken bacaklar geriye uzanÄ±r, koÅŸuda zÄ±t fazda savrulur
             float swing = Mathf.Sin(runPhase) * 45f * run;
@@ -147,7 +166,8 @@ namespace Antjam.Core
 
         void AnimateBones()
         {
-            idlePhase += Time.deltaTime;
+            stepDt = Mathf.Min(stepDt, 0.1f); // uzun süre görünmeyip geri gelince zıplamasın
+            idlePhase += stepDt;
             float s = Mathf.Sin(runPhase);
             float swing = s * 38f * run;
             float fly = flying;
@@ -164,7 +184,7 @@ namespace Antjam.Core
             }
 
             // --- Ã‡Ä±rp / sÃ¼zÃ¼l
-            float dt = Time.deltaTime;
+            float dt = stepDt;
             if (autoFlapCycle && fly > 0.5f)
             {
                 cycleWait -= dt;

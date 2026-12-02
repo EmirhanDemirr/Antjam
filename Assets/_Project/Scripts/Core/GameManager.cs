@@ -223,7 +223,8 @@ namespace Antjam.Core
         void Update()
         {
             // Oynarken imleç kilitli (fare kamerayı çevirir); tezgâh, pause ve sinematiklerde serbest
-            bool wantLock = CurrentState == State.Play;
+            // Işık paneli (F6) açıkken imleç serbest: kaydırıcılar kullanılabilsin
+            bool wantLock = CurrentState == State.Play && !LightTuner.IsOpen;
             if (wantLock != (Cursor.lockState == CursorLockMode.Locked))
             {
                 Cursor.lockState = wantLock ? CursorLockMode.Locked : CursorLockMode.None;
