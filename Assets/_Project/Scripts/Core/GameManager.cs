@@ -28,6 +28,8 @@ namespace Antjam.Core
         [Tooltip("Menüdeki dalıştan devam: kiwi bu yükseklikten hızla göle düşer")]
         public float introFallHeight = 60f;
         public float introFallSpeed = 22f;
+        [Tooltip("(Emir) Girişte göle iniş noktası: göl yarıçapının bu aralığında rastgele. 0-0 = tam orta (eski davranış)")]
+        public Vector2 introLandingSpread = new Vector2(0.2f, 0.55f);
         public float exitHeight = 214f;
         public string menuScene = "MainMenu";
 
@@ -175,11 +177,18 @@ namespace Antjam.Core
             CurrentState = State.Intro;
             kiwi.EquipWings(null);
             Vector3 lake = Lake.Instance != null ? Lake.Instance.transform.position : Vector3.zero;
+            // (Emir) Her oyunda gölün farklı bir yerine düş: hep tam ortadan başlamasın
+            {
+                float lakeR = Lake.Instance != null ? Lake.Instance.radius : 20f;
+                float lo = Mathf.Clamp01(Mathf.Min(introLandingSpread.x, introLandingSpread.y)), hi = Mathf.Clamp01(Mathf.Max(introLandingSpread.x, introLandingSpread.y));
+                float r = lakeR * Random.Range(lo, hi), a = Random.Range(0f, Mathf.PI * 2f);
+                lake += new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+            }
             // Menüdeki dalışın devamı: siyahtan açıl, kamera arkadan-üstten takip, kiwi başaşağı hızla göle
             hud.SetFade(1f);
             StartCoroutine(hud.FadeTo(0f, 0.35f));
             const float introYaw = 35f;
-            kiwi.Teleport(lake + Vector3.up * introFallHeight, introYaw); // gölün tam ortasına, girdabın gözüne
+            kiwi.Teleport(lake + Vector3.up * introFallHeight, introYaw); // girdabın gözünden göle (iniş noktası yukarıda rastgele seçildi)
             kiwi.SetScripted(true);
             Vector3 flatFwd = Quaternion.Euler(0, introYaw, 0) * Vector3.forward;
             kiwi.Body.linearVelocity = Vector3.down * introFallSpeed;
