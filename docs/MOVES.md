@@ -229,7 +229,7 @@ Ayarlar `KiwiMovesSettings` > **Uçuş hissi** başlığında; `flightFeel` heps
 
 | Ne | Önce | Şimdi | Ayar |
 |---|---|---|---|
-| Usta'nın karşılama konuşması | Oyuncu havalansa da 25 sn boyunca sürüyordu | Oyuncu 0,6 sn uçunca ya da 16 m uzaklaşınca kesilir (`GuideHush.cs`; `Onboarding` değiştirilmedi, satır sayacına yansıma ile erişilir) | `guideHushInAir` |
+| Usta'nın karşılama konuşması | Oyuncu havalansa da 25 sn boyunca sürüyordu | Oyuncu 0,6 sn uçunca ya da 16 m uzaklaşınca kesilir (`GuideHush.cs`; `Onboarding` değiştirilmedi, satır sayacına yansıma ile erişilir). Yalnızca karşılama konuşması (`GiftTalk`) kesilir: hediye kanat havada dağıldıktan sonra düşerken başlayan malzeme konuşmasına (`MaterialTalk`) dokunulmaz | `guideHushInAir` |
 | Fare modu ilk ipucu | Ekranın ortasında iki satır, 10 sn | Tek kısa satır, 6 sn | — |
 | Sağ alttaki tuş ipucu satırı | Uçarken hep açık | Uçuşun ilk 20 saniyesinden sonra kaybolur; F2 ile mod değişince geri gelir. F1 hep tümünü gösterir | `hintSeconds` |
 | "PLAYER 1 … m aşağıda" yazısı | Uçarken hep açık | Yalnızca rakip ekranda görünmüyorken | `rivalTextOnlyOffscreen` |
