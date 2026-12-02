@@ -13,6 +13,8 @@ namespace Antjam.Audio
         public KiwiController kiwi;
         public float pitHeight = 220f;
         [Range(0, 1)] public float masterVolume = 0.6f;
+        /// <summary>Ayarlar ekranındaki rüzgâr sesi seviyesi (Emir).</summary>
+        [System.NonSerialized] public float volumeScale = 1f;
 
         volatile float bodyGain, airGain, airCutoff, whistleGain, whistleFreq;
         int sampleRate;
@@ -29,10 +31,10 @@ namespace Antjam.Audio
             float alt01 = Mathf.Clamp01(kiwi.transform.position.y / pitHeight);
             float turb = kiwi.Turbulence;
 
-            bodyGain = (0.25f + alt01 * 0.45f + turb * 0.2f) * masterVolume;
-            airGain = Mathf.Clamp01((speed - 1.5f) / 28f) * 0.55f * masterVolume;
+            bodyGain = (0.25f + alt01 * 0.45f + turb * 0.2f) * masterVolume * volumeScale;
+            airGain = Mathf.Clamp01((speed - 1.5f) / 28f) * 0.55f * masterVolume * volumeScale;
             airCutoff = Mathf.Lerp(0.015f, 0.3f, Mathf.Clamp01(speed / 40f));
-            whistleGain = Mathf.Clamp01((speed - 16f) / 20f + turb * 0.3f) * 0.035f * masterVolume;
+            whistleGain = Mathf.Clamp01((speed - 16f) / 20f + turb * 0.3f) * 0.035f * masterVolume * volumeScale;
             whistleFreq = 500f + speed * 22f;
         }
 

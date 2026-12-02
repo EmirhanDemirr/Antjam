@@ -349,7 +349,14 @@ namespace Antjam.Flight
                 Tuck = Mathf.MoveTowards(Tuck, 0f, Time.deltaTime * unfoldSpeed);
             }
 
-            if (wingRig != null) wingRig.UpdatePose(Tuck, CurrentMode == Mode.Air ? Turbulence : 0f, Time.deltaTime);
+            if (wingRig != null)
+            {
+                // Yerde/suda kanatlar toplanıp adımlarla hafifçe oynar (Emir)
+                bool surface = CurrentMode == Mode.Ground || CurrentMode == Mode.Water; // tezgâhta (Frozen) önizleme için açık kalır
+                float hsW = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z).magnitude;
+                wingRig.SetGroundMotion(surface, hsW / 6f, Mathf.Lerp(8f, 22f, Mathf.Clamp01(hsW / wallRunMaxSpeed)));
+                wingRig.UpdatePose(Tuck, CurrentMode == Mode.Air ? Turbulence : 0f, Time.deltaTime);
+            }
             // Kanat kapalıyken gövde de toplanır: daha küçük ve aerodinamik
             float bodyTuck = CurrentMode == Mode.WallRun ? 0f : Tuck;
             if (visualRoot != null)
@@ -648,7 +655,7 @@ namespace Antjam.Flight
             if (wings)
             {
                 // Kapalı kanatla daha çevik: engel arasından sıyrılmak için
-                float agi = Mathf.Lerp(0.6f, 1.4f, Stats.agility) * (1f + 0.4f * Tuck);
+                float agi = Mathf.Lerp(0.6f, 1.4f, Stats.agility) * WingStats.M(Stats.agilityMul) * (1f + 0.4f * Tuck); // malzeme: kumaş çevik, metal hantal (Emir)
                 pitch += pitchInput * pitchRate * agi * dt;
                 if (Mathf.Approximately(pitchInput, 0f) && Airspeed > 1f)
                 {

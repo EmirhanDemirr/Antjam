@@ -97,10 +97,14 @@ namespace Antjam.Moves
             }
 
             // energy for thrust, under the speed bar
+            // (Emir) kanat takılıyken yerde de görünür, daha kalın ve alt kenardan yukarıda: kaçırılmasın / kesilmesin
             var assist = FlightAssist.Instance;
-            if (assist != null && flying && _settings.thrustEnabled && _settings.energyDrain > 0f)
+            if (assist == null && kiwi != null) assist = kiwi.GetComponent<FlightAssist>();
+            bool winged = kiwi != null && kiwi.HasWings && kiwi.CurrentMode != KiwiController.Mode.Frozen
+                          && (_game == null || _game.CurrentState == Antjam.Core.GameManager.State.Play);
+            if (assist != null && winged && _settings.thrustEnabled && _settings.energyDrain > 0f)
             {
-                var bar = new Rect(W * 0.5f - 200f, H - 30f, 400f, 8f);
+                var bar = new Rect(W * 0.5f - 200f, H - 44f, 400f, 12f);
                 Fill(new Rect(bar.x - 3, bar.y - 3, bar.width + 6, bar.height + 6), new Color(0f, 0f, 0f, 0.45f));
                 bool low = assist.Energy < _settings.energyRestart;
                 Color c = low ? new Color(1f, 0.45f, 0.35f, 0.95f) : assist.Thrusting ? Color.white : new Color(1f, 0.85f, 0.4f, 0.9f);

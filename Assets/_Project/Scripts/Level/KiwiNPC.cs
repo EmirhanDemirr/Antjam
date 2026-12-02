@@ -75,9 +75,16 @@ namespace Antjam.Level
             if (s == State.Falling) vel = new Vector3(Random.Range(-2f, 2f), -Random.Range(2f, 8f), Random.Range(-2f, 2f));
         }
 
+        Vector3 fallTarget;
+        bool hasFallTarget;
+
+        /// <summary>Düşüşün göldeki iniş noktası (verilmezse düşerken rastgele seçilir).</summary>
+        public void SetFallTarget(Vector3 target) { fallTarget = target; hasFallTarget = true; }
+
         void Enter(State s)
         {
             CurrentState = s;
+            if (s != State.Falling) hasFallTarget = false; // bir sonraki düşüşte yeni iniş noktası
             switch (s)
             {
                 case State.Dazed: timer = Random.Range(1.5f, 2.8f); break;
@@ -219,9 +226,11 @@ namespace Antjam.Level
         // ---------------------------------------------------------------- Düşüş
         void Fall(float dt)
         {
-            // Girdabın gözü kiwiyi gölün tam ortasına çeker: yatayda merkeze yönel, dikeyde rüzgâr + yerçekimi
+            // Girdabın gözü kiwiyi göle çeker: yatayda kendi iniş noktasına yönel, dikeyde rüzgâr + yerçekimi
+            // (Emir) eskiden hepsi gölün tam ortasına çekiliyordu; artık her kiwinin göl içinde kendi hedefi var
+            if (!hasFallTarget) { fallTarget = colony.RandomLakeLanding(); hasFallTarget = true; }
             Vector3 wind = WindField.SampleGlobal(pos);
-            Vector3 toCenter = colony.LakeCenter - pos;
+            Vector3 toCenter = fallTarget - pos;
             Vector3 pull = new Vector3(toCenter.x, 0f, toCenter.z) * 1.5f;
             Vector3 airTarget = new Vector3(pull.x, wind.y, pull.z);
             vel += (Physics.gravity + (airTarget - vel) * 0.4f) * dt; // ~24 m/s limit hız

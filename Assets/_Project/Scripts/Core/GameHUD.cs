@@ -652,17 +652,19 @@ namespace Antjam.Core
         // ------------------------------------------------ Yardım ve duraklatma
         void DrawHelp()
         {
-            var r = new Rect(UIKit.RefW - 620, UIKit.RefH - 720, 590, 690);
+            var r = new Rect(UIKit.RefW - 620, UIKit.RefH - 860, 590, 830);
             UIKit.Round(r, new Color(0.03f, 0.03f, 0.03f, 0.9f), 18);
             UIKit.Rect(new Rect(r.x + 24, r.y + 64, 60, 4), UIKit.KiwiRed);
             UIKit.Print(new Rect(r.x + 24, r.y + 14, 400, 46), "KONTROLLER", sBig, Color.white, false);
             GUI.Label(new Rect(r.x + 24, r.y + 84, r.width - 48, r.height - 100),
                 "<b>Fare</b>  etrafa bak (havada bırakınca arkaya döner)\n\n" +
-                "<b>Malzeme</b>\nAğaç: E basılı → odun · Hurda: E → metal · Saz: E basılı → kumaş · Kiwi: E → takas\n\n" +
+                "<b>Malzeme</b>\nAğaç: E basılı → odun · Hurda: E → metal · Saz: E basılı → kumaş · Kiwi: E → takas\n" +
+                "Sol tık: gagala (ağaç 4, saz 2, hurda 2 vuruşta toplanır)\n\n" +
                 "<b>Yerde</b>\nW/A/S/D yürü · Shift koş · Space zıpla · E tezgâh\nKoşu hızlanınca Space: havalan\n\n" +
                 "<b>Duvar koşusu</b>\nDuvarın yanına zıpla: duvarda koş, hızlan · Space: sıçra\n\n" +
-                "<b>Havada</b>\nFare/W/S burun · A/D yatış · Space çırp\nShift basılı: kanatları kapat · bırak: yukarı fırla\n\n" +
-                "R son tezgâh · Esc menü · F1 kapat · F3 renk filtresi · F4 sınırsız malzeme",
+                "<b>Havada</b>\nFare/W/S burun · A/D yatış · Space çırp\nShift basılı: kanatları kapat · bırak: yukarı fırla\n" +
+                "Fare modu: W itki · S / sağ tık fren-süzül · Sol tık hedef kilitle\nKlavye modu: Q itki · Sağ tık fren-süzül\n\n" +
+                "R son tezgâh · Esc menü · F1 kapat · F2 fare/klavye modu · F3 renk filtresi · F4 sınırsız malzeme",
                 new GUIStyle(UIKit.Small) { richText = true, normal = { textColor = UIKit.Text } });
         }
 
@@ -670,11 +672,13 @@ namespace Antjam.Core
         {
             UIKit.Rect(new Rect(-2000, -2000, 6000, 6000), new Color(0, 0, 0, 0.6f));
             float cx = UIKit.RefW * 0.5f;
+            if (SettingsMenu.Draw()) return;
             UIKit.Shadowed(new Rect(0, 300, UIKit.RefW, 100), "DURAKLATILDI", UIKit.Huge);
             UIKit.Rect(new Rect(cx - 50, 405, 100, 5), UIKit.KiwiRed);
             if (GUI.Button(new Rect(cx - 200, 460, 400, 70), "Devam", UIKit.Button)) game.Resume();
             if (GUI.Button(new Rect(cx - 200, 550, 400, 70), "Son tezgâha dön", UIKit.Button)) { game.Resume(); game.Respawn(); }
-            if (GUI.Button(new Rect(cx - 200, 640, 400, 70), "Ana menü", UIKit.Button)) game.BackToMenu();
+            if (GUI.Button(new Rect(cx - 200, 640, 400, 70), "Ayarlar", UIKit.Button)) SettingsMenu.Open();
+            if (GUI.Button(new Rect(cx - 200, 730, 400, 70), "Ana menü", UIKit.Button)) game.BackToMenu();
         }
 
         // ------------------------------------------------ Yardımcı

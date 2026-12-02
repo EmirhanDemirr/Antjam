@@ -36,6 +36,14 @@ namespace Antjam.Core
         [Header("Sarsıntı")]
         public float turbulenceShake = 0.07f;
 
+        [Header("Geçiş (Emir)")]
+        [Tooltip("Hava ↔ yer kamerası arasında yumuşak geçiş süresi (sn); 0 = anlık")]
+        public float modeBlendTime = 0.7f;
+        [Tooltip("Kiwi bir karede hızının açıklayamayacağı kadar yer değiştirirse (kayadan itilme vb.) kamera bu sürede yumuşakça yetişir (sn); 0 = kapalı")]
+        public float jumpSmoothTime = 0.25f;
+        [Tooltip("Bundan uzun sıçramalar ışınlanma sayılır, kamera doğrudan geçer (m)")]
+        public float jumpMaxDistance = 12f;
+
         public Mode CurrentMode { get; private set; } = Mode.Follow;
 
         Camera cam;
@@ -43,6 +51,14 @@ namespace Antjam.Core
         float smoothRoll, shake, designerAngle;
         float orbitYaw, orbitPitch, airYawOffset, airPitchOffset, lastMouseTime;
         bool wasAir, orbitInitialized;
+        // Hava/yer geçiş harmanı: eski kamera kiwiye göre konumuyla tutulur, kiwi hareket etse de geride kalmaz
+        float blendT = 1f;
+        Vector3 blendFromOffset, lastOffset;
+        Quaternion blendFromRot, lastRot;
+        bool hasLast;
+        // Ani konum sıçramalarını emen ofset (kiwi kayadan dışarı itilince görüntü zıplamasın)
+        Vector3 lastTargetPos, jumpOffset;
+        bool hasTargetPos;
         const int Mask = ~(1 << 2);
 
         /// <summary>Fare sadece imleç kilitliyken kamerayı döndürür (UI tıklamaları kamerayı oynatmasın).</summary>
@@ -78,6 +94,8 @@ namespace Antjam.Core
                 orbitPitch = groundPitch;
                 orbitInitialized = true;
                 wasAir = target.CurrentMode == KiwiController.Mode.Air;
+                blendT = 1f; hasLast = false; // respawn/tezgâh dönüşü: harmanlama yok
+                hasTargetPos = false; jumpOffset = Vector3.zero;
             }
         }
 
@@ -94,8 +112,17 @@ namespace Antjam.Core
             {
                 case Mode.Follow:
                 {
-                    bool air = target.CurrentMode == KiwiController.Mode.Air || target.CurrentMode == KiwiController.Mode.WallRun;
+                    p = SmoothJumps(p, dt);
+                    // Scripted (ör. hub'a otomatik konuş) havadaki kamerayla izlenir
+                    bool air = target.CurrentMode == KiwiController.Mode.Air || target.CurrentMode == KiwiController.Mode.WallRun
+                               || target.CurrentMode == KiwiController.Mode.Scripted;
                     Vector2 mouse = ReadMouse();
+                    if (air != wasAir && hasLast && modeBlendTime > 0f)
+                    {
+                        blendT = 0f;
+                        blendFromOffset = lastOffset;
+                        blendFromRot = lastRot;
+                    }
 
                     if (air)
                     {
@@ -148,6 +175,16 @@ namespace Antjam.Core
                         fovTarget = baseFov + target.SprintFactor * 12f; // koşu hissi
                         smoothFwd = FlatForward();
                     }
+                    if (blendT < 1f)
+                    {
+                        blendT = Mathf.Min(1f, blendT + dt / modeBlendTime);
+                        float k = Mathf.SmoothStep(0f, 1f, blendT);
+                        transform.position = Vector3.Lerp(p + blendFromOffset, transform.position, k);
+                        transform.rotation = Quaternion.Slerp(blendFromRot, transform.rotation, k);
+                    }
+                    lastOffset = transform.position - p;
+                    lastRot = transform.rotation;
+                    hasLast = true;
                     wasAir = air;
                     target.CameraYaw = transform.eulerAngles.y;
                     break;
@@ -192,6 +229,27 @@ namespace Antjam.Core
                 transform.position += transform.rotation * new Vector3(Mathf.PerlinNoise(t, 0) - 0.5f, Mathf.PerlinNoise(0, t) - 0.5f, 0) * shake * 2f;
                 shake = Mathf.MoveTowards(shake, 0f, dt * 0.8f);
             }
+        }
+
+        /// <summary>
+        /// Kiwinin bu karedeki yer değiştirmesi hızıyla açıklanamıyorsa (kayadan dışarı itilme, duvardan sıyrılma) farkı
+        /// ofsete alır ve ofseti kısa sürede sıfıra indirir: kamera zıplamaz, yumuşakça yetişir. Uzun sıçramalar (ışınlanma) olduğu gibi geçer.
+        /// </summary>
+        Vector3 SmoothJumps(Vector3 raw, float dt)
+        {
+            if (jumpSmoothTime <= 0f) { hasTargetPos = false; jumpOffset = Vector3.zero; return raw; }
+            if (hasTargetPos)
+            {
+                Vector3 d = raw - lastTargetPos;
+                float expected = target.Velocity.magnitude * Time.deltaTime * 1.5f + 0.25f;
+                float dist = d.magnitude;
+                if (dist > jumpMaxDistance) jumpOffset = Vector3.zero;   // ışınlanma: kamera doğrudan geçsin
+                else if (dist > expected) jumpOffset -= d * (1f - expected / dist); // beklenenin dışındaki kısım emilir
+            }
+            lastTargetPos = raw;
+            hasTargetPos = true;
+            jumpOffset = Vector3.Lerp(jumpOffset, Vector3.zero, 1f - Mathf.Exp(-dt * 4f / jumpSmoothTime));
+            return raw + jumpOffset;
         }
 
         static Vector3 Collide(Vector3 from, Vector3 to)

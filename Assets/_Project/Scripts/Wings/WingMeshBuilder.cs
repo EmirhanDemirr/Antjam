@@ -59,6 +59,7 @@ namespace Antjam.Wings
             return mesh;
         }
 
-        static Vector2 UV(Vector2 p) => new Vector2(Mathf.Abs(p.x) / WingDesign.MaxSpan, p.y + 0.5f);
+        // (Emir) boya ızgarasıyla birebir: v artık kiriş boyunca 0..1 (eskiden 0..1 dışına taşıyordu)
+        static Vector2 UV(Vector2 p) => WingPaint.UV(p);
     }
 }

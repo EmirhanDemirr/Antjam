@@ -84,9 +84,10 @@ namespace Antjam.Wind
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(0f);
+            // Üç eksen de aynı modda olmalı (Unity: "Particle Velocity curves must all be in the same mode")
+            vel.x = new ParticleSystem.MinMaxCurve(0f, 0f);
             vel.y = new ParticleSystem.MinMaxCurve(riseSpeed * 0.75f, riseSpeed * 1.25f);
-            vel.z = new ParticleSystem.MinMaxCurve(0f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
             var col = ps.colorOverLifetime;
             col.enabled = true;
             var g = new Gradient();
