@@ -446,20 +446,36 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.00000048098264
+      objectReference: {fileID: 0}
+    - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.11999813
+      objectReference: {fileID: 0}
+    - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.05000317
+      objectReference: {fileID: 0}
+    - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.80027354
+      value: 0.9983922
       objectReference: {fileID: 0}
     - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.59963524
+      value: -0.05668395
       objectReference: {fileID: 0}
     - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.000000014901159
       objectReference: {fileID: 0}
     - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: 0.00000008940696
+      objectReference: {fileID: 0}
+    - target: {fileID: 206727779450370480, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: -6.499
       objectReference: {fileID: 0}
     - target: {fileID: 312790624935744978, guid: 9b2c4be593992ac499048420b313eafa, type: 3}
       propertyPath: m_LocalPosition.x
@@ -931,6 +947,14 @@ MonoBehaviour:
   buildDuration: 1.1
   buildStagger: 0.15
   buildWobble: 8
+  groundAnimation: 1
+  groundFold: 32
+  groundDroop: 14
+  groundSpan: 0.85
+  walkBob: 7
+  walkSway: 4
+  idleBreath: 2.5
+  idleBreathRate: 0.45
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

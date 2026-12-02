@@ -112,6 +112,19 @@ namespace Antjam.Core
             if (amount > 0) resGains.Add(((int)r, amount, Time.unscaledTime));
         }
 
+// ------------------------------------------------ Stil önbelleği (optimizasyon: her karede yeni GUIStyle üretme)
+        readonly System.Collections.Generic.Dictionary<(GUIStyle, int, int), GUIStyle> styleCache = new System.Collections.Generic.Dictionary<(GUIStyle, int, int), GUIStyle>();
+        GUIStyle St(GUIStyle b, int size, TextAnchor? align = null)
+        {
+            var key = (b, size, align.HasValue ? (int)align.Value : -1);
+            if (styleCache.TryGetValue(key, out var s)) return s;
+            s = new GUIStyle(b);
+            if (size > 0) s.fontSize = size;
+            if (align.HasValue) s.alignment = align.Value;
+            styleCache[key] = s;
+            return s;
+        }
+
         void Styles()
         {
             if (sBig != null) return;
@@ -119,13 +132,13 @@ namespace Antjam.Core
             sMid = new GUIStyle(UIKit.Label) { fontSize = 26, fontStyle = FontStyle.Bold, wordWrap = false };
             sSmall = new GUIStyle(UIKit.Label) { fontSize = 20, wordWrap = false };
             sTiny = new GUIStyle(UIKit.Label) { fontSize = 16, fontStyle = FontStyle.Bold, wordWrap = false };
-            sRight = new GUIStyle(sTiny) { alignment = TextAnchor.MiddleRight };
-            sCenterBig = new GUIStyle(sBig) { alignment = TextAnchor.MiddleCenter };
-            sCenterMid = new GUIStyle(sMid) { alignment = TextAnchor.MiddleCenter };
+            sRight = St(sTiny, 0, TextAnchor.MiddleRight);
+            sCenterBig = St(sBig, 0, TextAnchor.MiddleCenter);
+            sCenterMid = St(sMid, 0, TextAnchor.MiddleCenter);
             sCenterSmall = new GUIStyle(sSmall) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            sFloat = new GUIStyle(sMid) { alignment = TextAnchor.MiddleCenter };
-            sBannerTitle = new GUIStyle(sBig) { fontSize = 66, alignment = TextAnchor.MiddleCenter };
-            sBannerSub = new GUIStyle(sSmall) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
+            sFloat = St(sMid, 0, TextAnchor.MiddleCenter);
+            sBannerTitle = St(sBig, 66, TextAnchor.MiddleCenter);
+            sBannerSub = St(sSmall, 26, TextAnchor.MiddleCenter);
         }
 
         static float T => Time.unscaledTime;
@@ -157,7 +170,7 @@ namespace Antjam.Core
                 if (!showHelp)
                 {
                     UIKit.KeyCap(new Rect(UIKit.RefW - 210, UIKit.RefH - 62, 44, 40), "F1");
-                    UIKit.Print(new Rect(UIKit.RefW - 156, UIKit.RefH - 62, 150, 40), "kontroller", new GUIStyle(sSmall) { alignment = TextAnchor.MiddleLeft }, new Color(1, 1, 1, 0.6f));
+                    UIKit.Print(new Rect(UIKit.RefW - 156, UIKit.RefH - 62, 150, 40), "kontroller", St(sSmall, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f));
                 }
                 else DrawHelp();
             }
@@ -232,7 +245,7 @@ namespace Antjam.Core
                 float wy = MeterY(wb.transform.position.y, exit);
                 bool reached = best >= wb.transform.position.y - 2f;
                 var m = GUI.matrix;
-                GUIUtility.RotateAroundPivot(45f, new Vector2(x - 16, wy));
+                UIKit.RotateAround(45f, new Vector2(x - 16, wy));
                 UIKit.Rect(new Rect(x - 22, wy - 6, 12, 12), reached ? Color.white : new Color(1, 1, 1, 0.3f));
                 GUI.matrix = m;
             }
@@ -271,15 +284,15 @@ namespace Antjam.Core
             // Yükseklik etiketi: işaretin yanında hap
             var pill = new Rect(x + 26, y - 22, 116, 44);
             UIKit.Round(pill, new Color(0.04f, 0.04f, 0.04f, 0.85f), 22);
-            UIKit.Print(new Rect(pill.x + 14, pill.y, 70, pill.height), altShown.ToString("0"), new GUIStyle(sMid) { fontSize = 30, alignment = TextAnchor.MiddleRight }, Color.white, false);
-            UIKit.Print(new Rect(pill.x + 86, pill.y + 4, 30, pill.height), "m", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleLeft }, new Color(1, 1, 1, 0.6f), false);
+            UIKit.Print(new Rect(pill.x + 14, pill.y, 70, pill.height), altShown.ToString("0"), St(sMid, 30, TextAnchor.MiddleRight), Color.white, false);
+            UIKit.Print(new Rect(pill.x + 86, pill.y + 4, 30, pill.height), "m", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
 
             // Yeni zirve
             float ra = T - recordAt;
             if (ra < 1.8f)
             {
                 float a = 1f - Mathf.Clamp01((ra - 1.2f) / 0.6f);
-                var st = new GUIStyle(sMid) { fontSize = Mathf.RoundToInt(26 * Punch(ra, 0.5f)) };
+                var st = St(sMid, Mathf.RoundToInt(26 * Punch(ra, 0.5f)));
                 UIKit.Print(new Rect(x + 150, y - 22 - ra * 20, 300, 44), "YENİ ZİRVE!", st, new Color(UIKit.KiwiRed.r, UIKit.KiwiRed.g + 0.1f, UIKit.KiwiRed.b + 0.1f, a));
             }
         }
@@ -298,31 +311,14 @@ namespace Antjam.Core
                 default: mode = ""; break;
             }
 
-            // Pusula
+            // Kiwi durum ikonu
             var c = new Vector2(x0 + 40, y0 + 46);
             Vector3 w = kiwi.Wind;
-            UIKit.Circle(c, 40, new Color(0.04f, 0.04f, 0.04f, 0.8f));
-            UIKit.Ring(c, 40, new Color(1, 1, 1, 0.35f), 2);
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * 45f * Mathf.Deg2Rad;
-                var d = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
-                UIKit.Line(c + d * 33, c + d * (i % 2 == 0 ? 38 : 36), new Color(1, 1, 1, 0.35f), 2);
-            }
-            var flat = new Vector3(w.x, 0, w.z);
-            if (flat.magnitude > 0.4f && cam != null)
-            {
-                var fwd = cam.transform.forward; fwd.y = 0;
-                float ang = Vector3.SignedAngle(fwd.sqrMagnitude > 0.01f ? fwd : Vector3.forward, flat, Vector3.up) * Mathf.Deg2Rad;
-                var d = new Vector2(Mathf.Sin(ang), -Mathf.Cos(ang));
-                float len = Mathf.Lerp(14f, 28f, Mathf.Clamp01(flat.magnitude / 12f));
-                var tip = c + d * len;
-                var side = new Vector2(-d.y, d.x);
-                UIKit.Line(c - d * len * 0.6f, tip, Color.white, 4);
-                UIKit.Line(tip, tip - d * 10 + side * 8, Color.white, 4);
-                UIKit.Line(tip, tip - d * 10 - side * 8, Color.white, 4);
-            }
-            UIKit.Circle(c, 5, Color.white);
+            int stateIcon = kiwi.CurrentMode == KiwiController.Mode.Water ? 5
+                : kiwi.CurrentMode == KiwiController.Mode.Air || kiwi.CurrentMode == KiwiController.Mode.WallRun ? 4 : 3;
+            var stateTexture = Icon(stateIcon);
+            if (stateTexture != null)
+                DrawHudIcon(new Rect(c.x - 32, c.y - 32, 64, 64), stateTexture);
 
             // Başlık + hız
             UIKit.Print(new Rect(x0 + 96, y0 + 2, 420, 50), mode, sBig, Color.white);
@@ -331,7 +327,7 @@ namespace Antjam.Core
             {
                 float spd = kiwi.CurrentMode == KiwiController.Mode.WallRun ? kiwi.WallRunSpeed : kiwi.Airspeed;
                 float wMode = sBig.CalcSize(new GUIContent(mode)).x;
-                UIKit.Print(new Rect(x0 + 112 + wMode, y0 + 2, 120, 50), spd.ToString("0"), new GUIStyle(sBig) { fontSize = 40 }, new Color(1, 1, 1, 0.55f));
+                UIKit.Print(new Rect(x0 + 112 + wMode, y0 + 2, 120, 50), spd.ToString("0"), St(sBig, 40), new Color(1, 1, 1, 0.55f));
                 float wNum = sBig.CalcSize(new GUIContent(spd.ToString("0"))).x;
                 UIKit.Print(new Rect(x0 + 116 + wMode + wNum, y0 + 16, 60, 30), "m/s", sTiny, new Color(1, 1, 1, 0.45f));
             }
@@ -351,7 +347,7 @@ namespace Antjam.Core
             else if (w.y < -1.5f)
                 for (int i = 0; i < 2; i++) { float k = (T * 2f + i * 0.5f) % 1f; Chevron(new Vector2(pill.x + 22, pill.y + 10 + k * 14), 6, false, new Color(1, 1, 1, 1f - k), 3); }
             else UIKit.Line(new Vector2(pill.x + 14, pill.y + 17), new Vector2(pill.x + 30, pill.y + 17), fg, 3);
-            UIKit.Print(new Rect(pill.x + 40, pill.y, pill.width - 44, pill.height), label, new GUIStyle(sTiny) { alignment = TextAnchor.MiddleLeft }, fg, false);
+            UIKit.Print(new Rect(pill.x + 40, pill.y, pill.width - 44, pill.height), label, St(sTiny, 0, TextAnchor.MiddleLeft), fg, false);
         }
 
         // ------------------------------------------------ Kanat kartı
@@ -370,12 +366,12 @@ namespace Antjam.Core
             {
                 var b = new Rect(x + 16, y + 12, 110, 30);
                 UIKit.Round(b, UIKit.KiwiRed, 15);
-                UIKit.Print(b, "KIRIK", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleCenter }, Color.white, false);
-                UIKit.Print(new Rect(x + 136, y + 12, 190, 30), "tezgâhta onar", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleLeft }, new Color(1, 1, 1, 0.6f), false);
+                UIKit.Print(b, "KIRIK", St(sTiny, 0, TextAnchor.MiddleCenter), Color.white, false);
+                UIKit.Print(new Rect(x + 136, y + 12, 190, 30), "tezgâhta onar", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
             }
             else
             {
-                UIKit.Print(new Rect(x + 16, y + 10, 80, 30), "KANAT", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleLeft }, new Color(1, 1, 1, 0.6f), false);
+                UIKit.Print(new Rect(x + 16, y + 10, 80, 30), "KANAT", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
                 const int segs = 10;
                 bool low = hp01 < 0.3f;
                 for (int i = 0; i < segs; i++)
@@ -392,7 +388,7 @@ namespace Antjam.Core
             }
 
             // Çırpma: noktalar (dolarken halka)
-            UIKit.Print(new Rect(x + 16, y + 50, 80, 30), "ÇIRPMA", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleLeft }, new Color(1, 1, 1, 0.6f), false);
+            UIKit.Print(new Rect(x + 16, y + 50, 80, 30), "ÇIRPMA", St(sTiny, 0, TextAnchor.MiddleLeft), new Color(1, 1, 1, 0.6f), false);
             for (int i = 0; i < kiwi.maxFlaps; i++)
             {
                 float fill = Mathf.Clamp01(kiwi.Flaps - i);
@@ -418,23 +414,29 @@ namespace Antjam.Core
             {
                 var tag = new Rect(x, y - 38, 240, 28);
                 UIKit.Round(tag, new Color(1, 1, 1, 0.9f), 14);
-                UIKit.Print(tag, "SINIRSIZ MALZEME · F4", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleCenter, fontSize = 14 }, Color.black, false);
+                UIKit.Print(tag, "SINIRSIZ MALZEME · F4", St(sTiny, 14, TextAnchor.MiddleCenter), Color.black, false);
             }
 
-            string[] names = { "ODUN", "METAL", "KUMAŞ" };
+            // Sade: sadece ikon (PNG) ve sağ altında adet. Kutu ve yazı yok.
             for (int i = 0; i < 3; i++)
             {
                 float age = T - resPop[i];
                 float sc = age < 1f ? Punch(age, 0.3f) : 1f;
-                var r = new Rect(x + i * 176, y, 164, 76);
-                UIKit.Round(r, new Color(0.04f, 0.04f, 0.04f, 0.8f), 38);
-                var c = new Vector2(r.x + 38, r.center.y);
-                UIKit.Circle(c, 30 * sc, age < 0.4f ? UIKit.KiwiRed : new Color(0.16f, 0.16f, 0.16f));
-                ResourceIcon(i, c, 20 * sc);
+                const float size = 84f;
+                var c = new Vector2(x + 42f + i * 112f, y + 38f);
+                var r = new Rect(c.x - size * 0.5f * sc, c.y - size * 0.5f * sc, size * sc, size * sc);
+                var icon = Icon(i);
+                if (icon != null) DrawHudIcon(r, icon);
+                else ResourceIcon(i, c, 20 * sc);
                 string n = Survival.Inventory.Unlimited ? "99+" : inv.Get((Survival.Resource)i).ToString();
-                var st = new GUIStyle(sMid) { fontSize = Mathf.RoundToInt(30 * sc), alignment = TextAnchor.MiddleLeft };
-                UIKit.Print(new Rect(r.x + 78, r.y + 6, 90, 40), n, st, Color.white, false);
-                UIKit.Print(new Rect(r.x + 78, r.y + 40, 90, 24), names[i], new GUIStyle(sTiny) { fontSize = 13, alignment = TextAnchor.MiddleLeft }, new Color(1, 1, 1, 0.5f), false);
+                var st = St(sMid, Mathf.RoundToInt(30 * sc), TextAnchor.LowerRight);
+                var nr = new Rect(c.x - 10f, c.y + 2f, 58f, 42f);
+                // koyu konturlu beyaz rakam: her zeminde okunsun
+                var ink = new Color(0.1f, 0.07f, 0.06f, 0.95f);
+                for (int dx = -2; dx <= 2; dx += 2)
+                    for (int dy = -2; dy <= 2; dy += 2)
+                        if (dx != 0 || dy != 0) UIKit.Print(new Rect(nr.x + dx, nr.y + dy, nr.width, nr.height), n, st, ink, false);
+                UIKit.Print(nr, n, st, age < 0.4f ? new Color(1f, 0.85f, 0.4f) : Color.white, false);
             }
 
             // Kazanç: rozetin üstünden yükselen "+3"
@@ -443,13 +445,41 @@ namespace Antjam.Core
                 var g = resGains[k];
                 float age = T - g.born;
                 if (age > 1.2f) { resGains.RemoveAt(k); continue; }
-                var st = new GUIStyle(sMid) { fontSize = Mathf.RoundToInt(28 * Punch(age, 0.4f)), alignment = TextAnchor.MiddleCenter };
-                UIKit.Print(new Rect(x + g.res * 176 + 8, y - 30 - age * 50, 64, 40), "+" + g.amount, st, new Color(1, 1, 1, 1f - Mathf.Clamp01((age - 0.8f) / 0.4f)));
+                var st = St(sMid, Mathf.RoundToInt(28 * Punch(age, 0.4f)), TextAnchor.MiddleCenter);
+                UIKit.Print(new Rect(x + 10f + g.res * 112f, y - 30 - age * 50, 64, 40), "+" + g.amount, st, new Color(1, 1, 1, 1f - Mathf.Clamp01((age - 0.8f) / 0.4f)));
             }
             GUI.color = old;
         }
 
-        /// <summary>Basit vektör ikonlar: kütük, dişli, kumaş rulosu.</summary>
+        static void DrawHudIcon(Rect rect, Texture2D icon)
+        {
+            Color tint = GUI.color;
+            Rect shadow = rect;
+            shadow.position += new Vector2(1.5f, 3f);
+            GUI.color = new Color(0.08f, 0.07f, 0.05f, tint.a * 0.48f);
+            GUI.DrawTexture(shadow, icon, ScaleMode.ScaleToFit, true);
+            GUI.color = tint;
+            GUI.DrawTexture(rect, icon, ScaleMode.ScaleToFit, true);
+        }
+
+        static Texture2D[] icons;
+        /// <summary>Malzeme ikonları (Resources/Antjam/UI): odun, metal, kumaş.</summary>
+        static Texture2D Icon(int i)
+        {
+            if (icons == null || icons[0] == null)
+                icons = new[]
+                {
+                    Resources.Load<Texture2D>("Antjam/UI/icon_wood"),
+                    Resources.Load<Texture2D>("Antjam/UI/icon_metal"),
+                    Resources.Load<Texture2D>("Antjam/UI/icon_fabric"),
+                    Resources.Load<Texture2D>("Antjam/UI/icon_ground"),
+                    Resources.Load<Texture2D>("Antjam/UI/icon_air"),
+                    Resources.Load<Texture2D>("Antjam/UI/icon_water"),
+                };
+            return icons[i];
+        }
+
+        /// <summary>Yedek vektör ikonlar (PNG yüklenemezse): kütük, dişli, kumaş rulosu.</summary>
         static void ResourceIcon(int i, Vector2 c, float s)
         {
             Color ink = Color.white;
@@ -493,7 +523,8 @@ namespace Antjam.Core
                     float sc = 1f + 0.06f * Pulse(10f);
                     var cap = new Rect(cx - 190, y - 4, 130 * sc, 48 * sc);
                     UIKit.KeyCap(cap, "SPACE");
-                    UIKit.Print(new Rect(cx - 40, y - 4, 320, 48), "HAVALAN!", new GUIStyle(sBig) { fontSize = Mathf.RoundToInt(38 * sc) }, Color.white);
+                    if (takeoffArt != null) DrawReaction(takeoffArt, new Rect(cx - 40, y - 4, 190 * sc, 48 * sc), 1f);
+                    else UIKit.Print(new Rect(cx - 40, y - 4, 320, 48), "HAVALAN!", St(sBig, Mathf.RoundToInt(38 * sc)), Color.white);
                 }
                 else
                 {
@@ -516,7 +547,7 @@ namespace Antjam.Core
             else if (kiwi.Folded)
             {
                 UIKit.KeyCap(new Rect(cx - 220, y, 110, 48), "SHIFT");
-                UIKit.Print(new Rect(cx - 96, y, 420, 48), "bırak → YUKARI FIRLA", new GUIStyle(sBig) { fontSize = 34 }, Color.white);
+                UIKit.Print(new Rect(cx - 96, y, 420, 48), "bırak → YUKARI FIRLA", St(sBig, 34), Color.white);
             }
 
             if (kiwi.CurrentMode == KiwiController.Mode.Air && kiwi.Stalled)
@@ -524,9 +555,10 @@ namespace Antjam.Core
                 float p = Pulse(12f);
                 var band = new Rect(cx - 330, 300, 660, 70);
                 UIKit.Round(band, Color.Lerp(new Color(0, 0, 0, 0.75f), new Color(UIKit.KiwiRed.r, UIKit.KiwiRed.g, UIKit.KiwiRed.b, 0.85f), p), 35);
-                UIKit.Print(new Rect(band.x, band.y, band.width - 150, band.height), "STALL!", new GUIStyle(sBig) { alignment = TextAnchor.MiddleCenter, fontSize = 44 }, Color.white, false);
+                if (stallArt != null) DrawReaction(stallArt, new Rect(band.x, band.y + 4, band.width - 150, band.height - 8), 1f);
+                else UIKit.Print(new Rect(band.x, band.y, band.width - 150, band.height), "STALL!", St(sBig, 44, TextAnchor.MiddleCenter), Color.white, false);
                 UIKit.KeyCap(new Rect(band.xMax - 190, band.y + 12, 46, 46), "W");
-                UIKit.Print(new Rect(band.xMax - 136, band.y, 130, band.height), "burnu indir", new GUIStyle(sTiny) { alignment = TextAnchor.MiddleLeft }, Color.white, false);
+                UIKit.Print(new Rect(band.xMax - 136, band.y, 130, band.height), "burnu indir", St(sTiny, 0, TextAnchor.MiddleLeft), Color.white, false);
             }
         }
 
@@ -546,7 +578,7 @@ namespace Antjam.Core
                 key = k;
             }
             float bob = Mathf.Sin(T * 3f) * 3f;
-            var st = new GUIStyle(sMid) { alignment = TextAnchor.MiddleLeft };
+            var st = St(sMid, 0, TextAnchor.MiddleLeft);
             float tw = st.CalcSize(new GUIContent(text)).x;
             float w = 76 + tw + 40;
             var r = new Rect(UIKit.RefW * 0.5f - w * 0.5f, 720 + bob, w, 72);
@@ -558,11 +590,28 @@ namespace Antjam.Core
             {
                 var hr = new Rect(r.x + 12, r.y - 30, 120, 24);
                 UIKit.Round(hr, HoldProgress > 0f ? UIKit.KiwiRed : new Color(1, 1, 1, 0.9f), 12);
-                UIKit.Print(hr, hint, new GUIStyle(sTiny) { fontSize = 13, alignment = TextAnchor.MiddleCenter }, HoldProgress > 0f ? Color.white : Color.black, false);
+                UIKit.Print(hr, hint, St(sTiny, 13, TextAnchor.MiddleCenter), HoldProgress > 0f ? Color.white : Color.black, false);
             }
         }
 
         // ------------------------------------------------ Zıplayan yazılar
+        Texture2D bonkArt, takeoffArt, stallArt;
+
+        void Awake()
+        {
+            bonkArt = Resources.Load<Texture2D>("Antjam/UI/reaction_bonk");
+            takeoffArt = Resources.Load<Texture2D>("Antjam/UI/reaction_havalan");
+            stallArt = Resources.Load<Texture2D>("Antjam/UI/reaction_stall");
+        }
+
+        static void DrawReaction(Texture2D art, Rect area, float alpha)
+        {
+            Color old = GUI.color;
+            GUI.color = new Color(old.r, old.g, old.b, old.a * alpha);
+            GUI.DrawTexture(area, art, ScaleMode.ScaleToFit, true);
+            GUI.color = old;
+        }
+
         void DrawFloaters()
         {
             for (int i = floaters.Count - 1; i >= 0; i--)
@@ -575,20 +624,33 @@ namespace Antjam.Core
                 float a = 1f - Mathf.Clamp01((age - 1f) / 0.6f);
                 sFloat.fontSize = Mathf.RoundToInt((f.big ? 54 : 32) * sc);
                 var m = GUI.matrix;
-                GUIUtility.RotateAroundPivot(f.jitter * (f.big ? 10f : 5f) * Mathf.Exp(-age * 3f), g);
+                UIKit.RotateAround(f.jitter * (f.big ? 10f : 5f) * Mathf.Exp(-age * 3f), g);
                 var r = new Rect(g.x - 250, g.y - 40, 500, 80);
-                if (f.big)
-                {
-                    // kırmızı gölge + beyaz yazı: çizgi roman "BONK!"
-                    UIKit.Print(new Rect(r.x + 4, r.y + 4, r.width, r.height), f.text, sFloat, new Color(UIKit.KiwiRed.r, UIKit.KiwiRed.g, UIKit.KiwiRed.b, a), false);
-                    UIKit.Print(r, f.text, sFloat, new Color(1, 1, 1, a), false);
-                }
+                if (f.big && f.text == "BONK!" && bonkArt != null)
+                    DrawReaction(bonkArt, new Rect(g.x - 115 * sc, g.y - 36 * sc, 230 * sc, 72 * sc), a);
                 else UIKit.Print(r, f.text, sFloat, new Color(1, 1, 1, a));
                 GUI.matrix = m;
             }
         }
 
         // ------------------------------------------------ Olay duyurusu: eğik bant
+        static void DrawCardboardLettering(Rect area, string text, GUIStyle style, bool heading)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            float thickness = heading ? 5f : 2.5f;
+            var shadow = area;
+            shadow.position += new Vector2(2f, thickness + 3f);
+            UIKit.Print(shadow, text, style, new Color(0.12f, 0.075f, 0.045f, 0.65f), false);
+            var layer = area;
+            layer.position += new Vector2(thickness * 0.5f, thickness + 1f);
+            UIKit.Print(layer, text, style, new Color(0.24f, 0.13f, 0.08f), false);
+            layer.y -= thickness * 0.48f;
+            UIKit.Print(layer, text, style, new Color(0.79f, 0.58f, 0.35f), false);
+            layer.position -= new Vector2(thickness * 0.28f, thickness * 0.28f);
+            UIKit.Print(layer, text, style, new Color(0.46f, 0.29f, 0.16f), false);
+            var face = heading ? new Color(0.96f, 0.47f, 0.32f) : new Color(1f, 0.92f, 0.77f);
+            UIKit.Print(area, text, style, face, false);
+        }
         void DrawBanner()
         {
             float b = T - bannerStart;
@@ -602,14 +664,10 @@ namespace Antjam.Core
             var m = GUI.matrix;
             var old = GUI.color;
             GUI.color = new Color(1, 1, 1, a);
-            GUIUtility.RotateAroundPivot(-3f, new Vector2(UIKit.RefW * 0.5f, 240));
-            var band = new Rect(-200 + slide, 180, UIKit.RefW + 400, 130);
-            UIKit.Rect(band, new Color(0.02f, 0.02f, 0.02f, 0.88f));
-            UIKit.Rect(new Rect(band.x, band.y, band.width, 6), UIKit.KiwiRed);
-            UIKit.Rect(new Rect(band.x, band.yMax - 3, band.width, 3), new Color(1, 1, 1, 0.6f));
+            UIKit.RotateAround(-3f, new Vector2(UIKit.RefW * 0.5f, 240));
             sBannerTitle.fontSize = Mathf.RoundToInt(66 * (b < 0.9f ? Punch(Mathf.Max(0f, b - 0.15f), 0.25f) : 1f));
-            UIKit.Print(new Rect(slide, 190, UIKit.RefW, 76), bannerTitle, sBannerTitle, Color.white);
-            UIKit.Print(new Rect(UIKit.RefW * 0.5f - 640 + slide, 262, 1280, 40), bannerSub, sBannerSub, new Color(1, 1, 1, 0.8f), false);
+            DrawCardboardLettering(new Rect(slide, 190, UIKit.RefW, 76), bannerTitle, sBannerTitle, true);
+            DrawCardboardLettering(new Rect(UIKit.RefW * 0.5f - 640 + slide, 262, 1280, 40), bannerSub, sBannerSub, false);
             GUI.matrix = m;
             GUI.color = old;
         }
@@ -628,7 +686,7 @@ namespace Antjam.Core
             UIKit.Round(r, new Color(0.04f, 0.04f, 0.04f, 0.88f), 25);
             float pop = Punch(T - toastStart, 0.5f);
             UIKit.Circle(new Vector2(r.x + 28, r.center.y), 9 * pop, UIKit.KiwiRed);
-            UIKit.Print(new Rect(r.x + 50, r.y, w - 60, r.height), toast, new GUIStyle(sSmall) { alignment = TextAnchor.MiddleLeft }, Color.white, false);
+            UIKit.Print(new Rect(r.x + 50, r.y, w - 60, r.height), toast, St(sSmall, 0, TextAnchor.MiddleLeft), Color.white, false);
             GUI.color = old;
         }
 
@@ -664,8 +722,21 @@ namespace Antjam.Core
                 "<b>Duvar koşusu</b>\nDuvarın yanına zıpla: duvarda koş, hızlan · Space: sıçra\n\n" +
                 "<b>Havada</b>\nFare/W/S burun · A/D yatış · Space çırp\nShift basılı: kanatları kapat · bırak: yukarı fırla\n" +
                 "Fare modu: W itki · S / sağ tık fren-süzül · Sol tık hedef kilitle\nKlavye modu: Q itki · Sağ tık fren-süzül\n\n" +
+                "<b>Emoji</b>  1 el sallama · 2 kalp · 3 kahkaha · 4 soru · 5 müzik (kiwiler cevap verir)\n\n" +
                 "R son tezgâh · Esc menü · F1 kapat · F2 fare/klavye modu · F3 renk filtresi · F4 sınırsız malzeme",
                 new GUIStyle(UIKit.Small) { richText = true, normal = { textColor = UIKit.Text } });
+        }
+
+        Texture2D pauseTitle, resumeArt, benchArt, pauseSettingsArt, mainMenuArt;
+
+        static bool PauseButton(Rect hit, Texture2D art, string label)
+        {
+            if (art == null) return GUI.Button(hit, label, UIKit.Button);
+            float height = hit.Contains(Event.current.mousePosition) ? 56f : 51f;
+            float width = Mathf.Min(hit.width, height * art.width / art.height);
+            var rect = new Rect(hit.center.x - width / 2f, hit.center.y - height / 2f, width, height);
+            DrawHudIcon(rect, art);
+            return GUI.Button(hit, GUIContent.none, GUIStyle.none);
         }
 
         void DrawPause()
@@ -673,12 +744,21 @@ namespace Antjam.Core
             UIKit.Rect(new Rect(-2000, -2000, 6000, 6000), new Color(0, 0, 0, 0.6f));
             float cx = UIKit.RefW * 0.5f;
             if (SettingsMenu.Draw()) return;
-            UIKit.Shadowed(new Rect(0, 300, UIKit.RefW, 100), "DURAKLATILDI", UIKit.Huge);
-            UIKit.Rect(new Rect(cx - 50, 405, 100, 5), UIKit.KiwiRed);
-            if (GUI.Button(new Rect(cx - 200, 460, 400, 70), "Devam", UIKit.Button)) game.Resume();
-            if (GUI.Button(new Rect(cx - 200, 550, 400, 70), "Son tezgâha dön", UIKit.Button)) { game.Resume(); game.Respawn(); }
-            if (GUI.Button(new Rect(cx - 200, 640, 400, 70), "Ayarlar", UIKit.Button)) SettingsMenu.Open();
-            if (GUI.Button(new Rect(cx - 200, 730, 400, 70), "Ana menü", UIKit.Button)) game.BackToMenu();
+            if (pauseTitle == null)
+            {
+                pauseTitle = Resources.Load<Texture2D>("Antjam/UI/pause_paused");
+                resumeArt = Resources.Load<Texture2D>("Antjam/UI/pause_resume");
+                benchArt = Resources.Load<Texture2D>("Antjam/UI/pause_bench");
+                pauseSettingsArt = Resources.Load<Texture2D>("Antjam/UI/menu_settings");
+                mainMenuArt = Resources.Load<Texture2D>("Antjam/UI/pause_main");
+            }
+            var heading = new Rect(cx - 370, 298, 740, 106);
+            if (pauseTitle != null) DrawHudIcon(heading, pauseTitle);
+            else UIKit.Shadowed(heading, "DURAKLATILDI", UIKit.Huge);
+            if (PauseButton(new Rect(cx - 200, 460, 400, 70), resumeArt, "Devam")) game.Resume();
+            if (PauseButton(new Rect(cx - 200, 550, 400, 70), benchArt, "Son tezgâha dön")) { game.Resume(); game.Respawn(); }
+            if (PauseButton(new Rect(cx - 200, 640, 400, 70), pauseSettingsArt, "Ayarlar")) SettingsMenu.Open();
+            if (PauseButton(new Rect(cx - 200, 730, 400, 70), mainMenuArt, "Ana menü")) game.BackToMenu();
         }
 
         // ------------------------------------------------ Yardımcı

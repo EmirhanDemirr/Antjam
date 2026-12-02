@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using Antjam.Core;
 using Antjam.Wind;
 using Antjam.Wings;
@@ -34,6 +34,60 @@ namespace Antjam.UI
         public Material debrisMaterial;
         public string gameScene = "Main";
         Texture2D titleLogo;
+        Texture2D playArt, helpArt, settingsArt, exitArt;
+
+        static bool CardboardButton(Rect hit, Texture2D art, string label, Color? tint = null)
+        {
+            if (art == null) return GUI.Button(hit, label, UIKit.Button);
+            bool hover = GUI.enabled && hit.Contains(Event.current.mousePosition);
+            float h = hit.height * (hover ? 0.96f : 0.85f);
+            var old = GUI.color;
+            if (tint.HasValue) GUI.color = old * tint.Value;
+            // En-boy oranı korunur (ScaleToFit); doku içe aktarımında 2'nin kuvvetine ölçekleme kapalı olmalı
+            GUI.DrawTexture(new Rect(hit.x, hit.center.y - h * 0.5f, hit.width, h), art, ScaleMode.ScaleToFit, true);
+            GUI.color = old;
+            return GUI.Button(hit, GUIContent.none, GUIStyle.none);
+        }
+
+        /// <summary>KIWI logosu iki iple asılı tabela: açılışta yukarıdan iner, sonra hafifçe sallanır.</summary>
+        void DrawHangingLogo()
+        {
+            float t = Application.isPlaying ? Time.timeSinceLevelLoad : 10f;
+            float drop = Mathf.Clamp01(t / 0.9f);
+            // yukarıdan inip hafif zıplayarak oturur
+            float settle = 1f - Mathf.Pow(1f - drop, 3f) + Mathf.Sin(drop * Mathf.PI) * 0.06f * (1f - drop);
+            float yOff = (1f - settle) * -320f;
+            float sway = Mathf.Sin(t * 1.3f) * 2.2f + Mathf.Sin(t * 0.55f) * 1.1f + (1f - drop) * 6f * Mathf.Sin(t * 9f);
+            // Oyna: ipler tabelayı hızlanarak yukarı çeker, sallanma durulur
+            float pt = PlayT;
+            if (pt >= 0f)
+            {
+                float k = Mathf.Clamp01(pt / 0.55f);
+                yOff -= k * k * 560f - Mathf.Sin(Mathf.Clamp01(pt / 0.12f) * Mathf.PI) * 10f;   // önce hafif çöker, sonra çekilir
+                sway *= 1f - k;
+            }
+
+            // Logonun gerçek çizim alanı (oran korunur)
+            var box = new Rect(90, 47 + yOff, 465, 230);
+            float aspect = titleLogo.width / (float)Mathf.Max(1, titleLogo.height);
+            float w = Mathf.Min(box.width, box.height * aspect), h = w / aspect;
+            var r = new Rect(box.center.x - w * 0.5f, box.center.y - h * 0.5f, w, h);
+            var pivot = new Vector2(r.center.x, -60f);
+
+            var m = GUI.matrix;
+            UIKit.RotateAround(sway, pivot);
+            var rope = new Color(0.22f, 0.13f, 0.08f, 0.95f);
+            // Bağlantı noktaları logonun gerçek üst kenarından (menu_title.png alfa taraması):
+            // sol: K harfi (u 0.10, üst kenar v 0.19), sağ: i harfi (u 0.88, üst kenar v 0.054); ip harfin biraz içine girer
+            float lx = r.x + r.width * 0.10f, ly = r.y + h * 0.215f;
+            float rx = r.x + r.width * 0.88f, ry = r.y + h * 0.085f;
+            UIKit.Line(new Vector2(lx, -40f), new Vector2(lx, ly), rope, 4f);
+            UIKit.Line(new Vector2(rx, -40f), new Vector2(rx, ry), rope, 4f);
+            UIKit.Circle(new Vector2(lx, ly), 5f, rope);
+            UIKit.Circle(new Vector2(rx, ry), 5f, rope);
+            GUI.DrawTexture(r, titleLogo, ScaleMode.ScaleToFit, true);
+            GUI.matrix = m;
+        }
         public string gameSubtitle = "Kendi kanatlarını tasarla, rüzgârı arkana al.";
 
         [Header("Kadraj (referans açı)")]
@@ -215,79 +269,61 @@ namespace Antjam.UI
         // ------------------------------------------------------------ Oyna sinematiği
         IEnumerator PlayCinematic()
         {
-            Transform ct = cam.transform;
+            // Kamera sabit kalır. 1) KIWI tabelası ipleriyle yukarı çekilir, 2) butonlar sırayla sola kayar
+            // (ikisi OnGUI'de playStart'a göre), 3) kiwi kanat çırparak sola uçup kadrajdan çıkar, 4) kararma → oyun.
+            playStart = Time.time;
             var fx = cam.GetComponent<StylePostFX>();
+            if (fx != null) fx.focusTarget = kiwi;
+            if (menuLook != null) { menuLook.Flap(3f); menuLook.lookWeight = 0f; }
 
-            // Yamaç akışı = kiwinin hareketi. Akışı durdurup aynı hızı kiwiye ver: dikişsiz geçiş.
-            Vector3 vWorld = -slope.Uphill * fallSpeed;
-            slope.flow = 0f;
+            // Kiwi o ana kadar yerinde süzülür (UI çekilirken)
+            Vector3 hold = kiwi.position;
+            while (Time.time - playStart < uiExitTime)
+            {
+                kiwi.position = hold + Vector3.up * Mathf.Sin((Time.time - playStart) * 6f) * 0.03f;
+                yield return null;
+            }
 
-            // --- 1) Kiwi kameranın sağından geçer ---
-            Vector3 s0 = kiwi.position;
-            Vector3 pass = ct.position + ct.right * 0.9f + Vector3.up * 0.25f - ct.forward * 2.5f;
-            Vector3 ctrl = s0 + vWorld * (passDuration * 0.35f);
-            Quaternion camStart = ct.rotation;
+            // Sola uçuş: ekranın solu yönünde hızlanarak, hafif yukarı; poz (dönüş) korunur
+            Vector3 left = -cam.transform.right;
+            Vector3 v = left * 1.5f + Vector3.up * 0.4f;
             float e = 0f;
-            Vector3 prev = s0;
-            while (e < passDuration)
+            if (menuLook != null) menuLook.Flap(2f);
+            while (e < 2.5f)
             {
                 e += Time.deltaTime;
-                float k = Mathf.Clamp01(e / passDuration);
-                float kk = k * k * (1.6f - 0.6f * k); // hızlanarak gelir
-                Vector3 p = Bezier(s0, ctrl, pass, kk);
-                Vector3 vel = (p - prev) / Mathf.Max(Time.deltaTime, 0.0001f);
-                prev = p;
-                kiwi.position = p;
-                if (vel.sqrMagnitude > 0.01f) kiwi.rotation = Quaternion.Slerp(kiwi.rotation, Quaternion.LookRotation(vel), 10f * Time.deltaTime);
-                // Kamera kiwiyi gözüyle takip eder, geçerken arkasına döner
-                Quaternion look = Quaternion.LookRotation(p - ct.position + Vector3.down * 0.2f);
-                ct.rotation = Quaternion.Slerp(ct.rotation, look, (k < 0.5f ? 4f : 14f) * Time.deltaTime);
-                uiAlpha = 1f - k * 2f;
-                if (fx != null) fx.focusTarget = kiwi;
-                yield return null;
-            }
-
-            // --- 2) Kiwi girdaplı çukura dalar, kamera arkasından takip eder ---
-            // Kameradan uzaklaşarak, yamaç aşağı ve hafif aşağı doğru
-            Vector3 away = Vector3.ProjectOnPlane(kiwi.position - ct.position, Vector3.up).normalized;
-            Vector3 diveDir = (away * 0.6f - slope.Uphill * 0.4f + Vector3.down * 0.4f).normalized;
-            Vector3 pit = PlacePit(kiwi.position, diveDir);
-            Vector3 v = diveDir * diveSpeed;
-            e = 0f;
-            // (Emir) Dalış yolundaki ve kameranın geçeceği yerdeki ağaçları gizle: içlerinden geçilmesin
-            slope.HideTreesNear(kiwi.position, pit, 4f);
-            slope.HideTreesNear(ct.position, pit, 3.5f);
-            const float pitRadius = 9f; // PlacePit'teki silindir (ölçek 18)
-            while (e < diveDuration)
-            {
-                e += Time.deltaTime;
-                Vector3 toPit = (pit - kiwi.position);
-                v = Vector3.Lerp(v, toPit.normalized * (diveSpeed + e * 12f), 3f * Time.deltaTime); // çukura doğru çekilir
+                v += (left * flyAccel + Vector3.up * 0.6f) * Time.deltaTime;
                 kiwi.position += v * Time.deltaTime;
-                kiwi.rotation = Quaternion.Slerp(kiwi.rotation, Quaternion.LookRotation(v) * Quaternion.Euler(0, 0, Mathf.Sin(e * 9f) * 15f), 8f * Time.deltaTime);
-
-                Vector3 want = kiwi.position - v.normalized * 3.2f + Vector3.up * 1.3f;
-                ct.position = Vector3.Lerp(ct.position, want, 1f - Mathf.Exp(-7f * Time.deltaTime));
-                // (Emir) Kamera zeminin içine girmesin
-                float camH = slope.HeightAboveGround(ct.position);
-                if (camH < 0.8f) ct.position += slope.Normal * (0.8f - camH);
-                ct.rotation = Quaternion.Slerp(ct.rotation, Quaternion.LookRotation(kiwi.position + v * 0.4f - ct.position), 9f * Time.deltaTime);
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 70f, 2f * Time.deltaTime);
-
-                // Kararma: zamanla, ama kiwi zemine ya da çukurun ağzına yaklaşınca daha erken — duvar/zemin içi hiç görünmesin
-                float timed = Mathf.Clamp01((e - diveDuration * 0.65f) / (diveDuration * 0.35f));
-                float kiwiH = slope.HeightAboveGround(kiwi.position);
-                float pitDist = Vector3.ProjectOnPlane(toPit, slope.Normal).magnitude;
-                float nearGround = pitDist > pitRadius ? Mathf.InverseLerp(1.4f, 0.3f, kiwiH) : 0f;
-                float nearPit = Mathf.InverseLerp(pitRadius + 8f, pitRadius + 1f, pitDist);
-                fade = Mathf.Max(fade, timed, nearGround, nearPit);
-                if (fade >= 1f) break;
-                if (toPit.magnitude < 2f) break;
+                Vector3 vp = cam.WorldToViewportPoint(kiwi.position);
+                if (vp.x < -0.25f) break;                       // kadrajdan çıktı
+                fade = Mathf.Clamp01(Mathf.InverseLerp(0.15f, -0.2f, vp.x));
                 yield return null;
             }
+            // Kısa kararma ve oyun sahnesi
+            float f0 = fade;
+            for (float k = 0f; k < 1f; k += Time.deltaTime / 0.3f) { fade = Mathf.Lerp(f0, 1f, k); yield return null; }
             fade = 1f;
             yield return null;
             SceneManager.LoadScene(gameScene);
+        }
+
+        [Header("Oyna geçişi")]
+        [Tooltip("Tabela kalkıp butonlar kayarken geçen süre (sn); sonra kiwi uçar")]
+        public float uiExitTime = 0.75f;
+        [Tooltip("Kiwinin sola doğru ivmesi")]
+        public float flyAccel = 16f;
+        float playStart = -1f;
+
+        /// <summary>Oyna'dan sonra geçen süre (oynanmıyorsa -1).</summary>
+        float PlayT => playing && playStart >= 0f ? Time.time - playStart : -1f;
+
+        /// <summary>Oyna sonrası i. butonun sola kayma miktarı (sırayla, hızlanarak ekrandan çıkar).</summary>
+        float Slide(int i)
+        {
+            float pt = PlayT;
+            if (pt < 0f) return 0f;
+            float k = Mathf.Clamp01((pt - 0.12f - i * 0.07f) / 0.4f);
+            return -k * k * 760f + Mathf.Sin(Mathf.Clamp01((pt - i * 0.07f) / 0.12f) * Mathf.PI) * 12f;   // önce hafif sağa, sonra sola fırlar
         }
 
         static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float t)
@@ -348,25 +384,22 @@ namespace Antjam.UI
                 var old = GUI.color;
                 GUI.color = new Color(1, 1, 1, uiAlpha);
 
-                // Sol sütun: başlık, alt başlık, dikey buton dizisi
-                UIKit.Rect(new Rect(0, 0, 640, UIKit.RefH), new Color(0f, 0f, 0f, 0.35f));
+                // Sol taraf: logo ve dikey buton dizisi (koyu sütun, kırmızı çizgi, alt başlık ve Enter ipucu kaldırıldı)
                 if (titleLogo == null)
-                    titleLogo = Resources.Load<Texture2D>("Antjam/KiwiTitle");
-                if (titleLogo != null)
-                    GUI.DrawTexture(new Rect(72, 101, 518, 178), titleLogo, ScaleMode.ScaleToFit, true);
-                UIKit.Rect(new Rect(96, 290, 90, 6), new Color(0.78f, 0.07f, 0.06f)); // kiwi kırmızısı çizgi
-                var sub = new GUIStyle(UIKit.Label) { fontSize = 28, fontStyle = FontStyle.Italic };
-                UIKit.Shadowed(new Rect(96, 312, 520, 90), gameSubtitle, sub);
-
-                GUI.enabled = !playing;
+                    {
+                    titleLogo = Resources.Load<Texture2D>("Antjam/UI/menu_title");
+                    playArt = Resources.Load<Texture2D>("Antjam/UI/menu_play");
+                    helpArt = Resources.Load<Texture2D>("Antjam/UI/menu_howto");
+                    settingsArt = Resources.Load<Texture2D>("Antjam/UI/menu_settings");
+                    exitArt = Resources.Load<Texture2D>("Antjam/UI/menu_exit");
+                }
+                if (titleLogo != null) DrawHangingLogo();
                 float y = 470f;
-                if (GUI.Button(new Rect(96, y, 420, 78), "OYNA", UIKit.Button)) Play();
-                if (GUI.Button(new Rect(96, y + 96, 420, 66), showHowTo ? "NASIL OYNANIR  (kapat)" : "NASIL OYNANIR", UIKit.Button)) showHowTo = !showHowTo;
-                if (GUI.Button(new Rect(96, y + 180, 420, 66), "AYARLAR", UIKit.Button) && Application.isPlaying) { showHowTo = false; SettingsMenu.Open(); }
-                if (GUI.Button(new Rect(96, y + 264, 420, 66), "ÇIKIŞ", UIKit.Button)) Application.Quit();
+                if (CardboardButton(new Rect(96 + Slide(0), y, 420, 78), playArt, "OYNA", new Color(1f, 0.36f, 0.3f)) && !playing) Play();   // kızıl
+                if (CardboardButton(new Rect(96 + Slide(1), y + 96, 420, 66), helpArt, showHowTo ? "NASIL OYNANIR  (kapat)" : "NASIL OYNANIR") && !playing) showHowTo = !showHowTo;
+                if (CardboardButton(new Rect(96 + Slide(2), y + 180, 420, 66), settingsArt, "AYARLAR") && Application.isPlaying && !playing) { showHowTo = false; SettingsMenu.Open(); }
+                if (CardboardButton(new Rect(96 + Slide(3), y + 264, 420, 66), exitArt, "ÇIKIŞ") && !playing) Application.Quit();
                 GUI.enabled = true;
-
-                GUI.Label(new Rect(96, UIKit.RefH - 70, 520, 40), "Enter / Space: Oyna", UIKit.Small);
 
                 if (showHowTo && !playing) DrawHowTo(new Rect(1180, 120, 680, 840));
                 GUI.color = old;
