@@ -14,7 +14,7 @@ namespace Antjam.Level
     public class FloatingRocks : MonoBehaviour
     {
         [Header("Dağılım")]
-        public int count = 26;
+        public int count = 32; // (Emir) 26 → 32: biraz daha kalabalık
         [Tooltip("Kayaların bulunduğu yükseklik aralığı, çukur yüksekliğinin oranı olarak (çukur uzayınca kayalar da yayılır)")]
         [Range(0f, 1f)] public float minHeight01 = 0.16f, maxHeight01 = 0.93f;
         [Tooltip("Kaya sayısı 220 m yükseklik için; çukur uzadıkça aynı yoğunlukta artar")]
