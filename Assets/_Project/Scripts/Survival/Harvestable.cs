@@ -15,6 +15,8 @@ namespace Antjam.Survival
         public int yieldAmount = 3;
         public int uses = 1;
         public float regrowTime = 90f;
+        [Tooltip("(Emir) Yerden alınan küçük parça (ör. checkpoint'teki kütük yığını): basılı tutma ve devrilme yok, anında alınır")]
+        public bool pickup;
 
         int usesLeft;
         float regrowAt = -1f;
@@ -27,9 +29,10 @@ namespace Antjam.Survival
         public Resource ResourceType => kind == Kind.Tree ? Resource.Wood : kind == Kind.Scrap ? Resource.Metal : Resource.Fabric;
 
         public override bool Available => !gone && fallT < 0f;
-        public override float HoldTime => kind == Kind.Tree ? 1.6f : kind == Kind.Reed ? 0.6f : 0f;
+        public override float HoldTime => pickup ? 0f : kind == Kind.Tree ? 1.6f : kind == Kind.Reed ? 0.6f : 0f;
         // (Emir) sol tıkla gagalayarak da toplanır: PeckHarvest
-        public override string Prompt => kind == Kind.Tree ? "[Sol tık] Gagala  ·  [E basılı] Ağacı kes  (+Odun)"
+        public override string Prompt => pickup && kind == Kind.Tree ? "[Sol tık] Gagala  ·  [E] Odunu al  (+Odun)"
+                                       : kind == Kind.Tree ? "[Sol tık] Gagala  ·  [E basılı] Ağacı kes  (+Odun)"
                                        : kind == Kind.Scrap ? "[Sol tık] Gagala  ·  [E] Hurdayı al  (+Metal)"
                                        : "[Sol tık] Gagala  ·  [E basılı] Saz lifi çek  (+Kumaş)";
 
@@ -59,7 +62,7 @@ namespace Antjam.Survival
             usesLeft--;
             if (usesLeft > 0) return;
 
-            if (kind == Kind.Tree)
+            if (kind == Kind.Tree && !pickup)
             {
                 fallT = 0f; // devrilme animasyonu
                 Vector3 away = transform.position - game.kiwi.transform.position;

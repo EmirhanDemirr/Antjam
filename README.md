@@ -119,3 +119,17 @@ Merge ederken bu dosyalarda çakışma olabilir.
 - Çukurdaki süzülen kaya sayısı 26 → 32 (`FloatingRocks.count`).
 
 **Takıma not:** Değişen ortak dosyalar: `Onboarding.cs`, `MovesTutorial.cs`, `GameManager.cs`, `WingDesignerUI.cs`, `FloatingRocks.cs`.
+
+## Diyaloglar, emojiler, tezgâh kuralları, checkpoint ikmali (Emir, `dev/emir`)
+
+- Usta ve tüccar diyalogları kısaldı (hafif mağara adamı, tatlı); her sözün üstünde ilgili emojiler (`EmojiStrip`,
+  malzeme ikonları dahil; `icon_metal.png` yok, yerine gri pul çizilir). Usta'nın büyük konuşmaları ikişer satır.
+- Usta'nın ilk konuşması geçilemez ve bitene kadar kiwi kalkamaz. Hediye kanat kopana kadar tezgâh açılmaz
+  (`Onboarding.BenchLocked`).
+- Eğitimin devamı ("YÜKSEL" → dalış adımları) ana kanat yapılıp ilk kalkışta başlar (`MovesTutorial.WaitForMainWing`).
+- Tezgâh / takas Esc ile kapanınca aynı karede duraklatma menüsü açılmaz.
+- Başlangıç dışındaki her tezgâhın yanında küçük birer kütük yığını, hurda ve saz (1'er birim, yeniden çıkar):
+  `ResourceField.PlaceBenchSupplies`. `Harvestable.pickup`: basılı tutma/devrilme olmadan anında alınan parça.
+
+**Takıma not:** Değişen ortak dosyalar: `Onboarding.cs`, `CraftsmanKiwi.cs`, `KiwiTrader.cs`, `TradeUI.cs`, `WingDesignerUI.cs`,
+`MovesTutorial.cs`, `GameManager.cs`, `ResourceField.cs`, `Harvestable.cs`, `PeckHarvest.cs`.

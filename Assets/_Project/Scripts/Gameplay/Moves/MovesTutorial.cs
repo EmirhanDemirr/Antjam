@@ -30,9 +30,11 @@ namespace Antjam.Moves
         const int Steps = 9;
         // (Emir) İki bölüm: temel adımlar (nişan, çırp, süzül) ilk kanatla; sonra hediye kanat dağılır (Survival.Onboarding).
         // Dalış bölümü (kapat-dal, burst, fırla, strike, halka) yeni kanatla belli yüksekliğe çıkınca kendiliğinden başlar.
-        const int BasicsLast = 3, DiveFirst = 5;
+        const int BasicsLast = 3, ClimbStep = 4;
         /// <summary>Temel adımlar bitti (ya da Tab ile geçildi) bu oturumda.</summary>
         public static bool BasicsDone;
+        /// <summary>(Emir) Devam bölümü bekletiliyor: oyuncu ana kanadını yapana kadar (Survival.Onboarding yönetir).</summary>
+        public static bool WaitForMainWing;
         /// <summary>Temel adımlar bitince bir kez.</summary>
         public static event System.Action BasicsFinished;
 
@@ -45,7 +47,7 @@ namespace Antjam.Moves
         bool _popped;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; SeenThisSession = false; BasicsDone = false; BasicsFinished = null; }
+        static void ResetStatics() { Instance = null; SeenThisSession = false; BasicsDone = false; WaitForMainWing = false; BasicsFinished = null; }
 
         void Awake()
         {
@@ -131,8 +133,8 @@ namespace Antjam.Moves
             {
                 if (!flying) { Text = null; return; }
                 if (!BasicsDone) { Running = true; Begin(1); }
-                // (Emir) dalış bölümü: yeterince yükselince alttaki kutuda kendiliğinden
-                else if (_kiwi.transform.position.y - FloorY() >= _settings.tutorialDiveHeight) { Running = true; Begin(DiveFirst); }
+                // (Emir) devam bölümü: ana kanatla ilk kalkışta "YÜKSEL" ile başlar, yeterince yükselince dalış adımları gelir
+                else if (!WaitForMainWing) { Running = true; Begin(ClimbStep); }
                 else { Text = null; return; }
             }
             if (Input.GetKeyDown(KeyCode.Tab)) { if (!BasicsDone) EndBasics(); else Finish(); return; }

@@ -53,7 +53,6 @@ namespace Antjam.Core
 
             // Kiwi çukuru: diğer kiwiler + tepeden düşenler
             var colony = KiwiColony.Create(player1VisualPrefab, FindAnyObjectByType<PitGenerator>());
-            colony.FirstMeet += () => hud.ShowSubtitle("Bir dakika... Buraya düşen tek kiwi ben değilim!", 4f);
             colony.Landed += (at, water, count, isPlayer) =>
             {
                 if (isPlayer)
@@ -130,6 +129,7 @@ namespace Antjam.Core
             kiwi.SetFrozen(true);
             tradeUI.Open(trader, () =>
             {
+                uiClosedFrame = Time.frameCount; // (Emir) Esc ile kapanınca menü açılmasın
                 kiwi.SetFrozen(false);
                 CurrentState = State.Play;
             });
@@ -249,7 +249,8 @@ namespace Antjam.Core
             PlayTime += Time.deltaTime;
             hud.Prompt = null;
 
-            if (Input.GetKeyDown(KeyCode.Escape)) { Pause(); return; }
+            // (Emir) Tezgâh/takas Esc ile kapandıysa aynı karede menü açılmasın
+            if (Input.GetKeyDown(KeyCode.Escape) && Time.frameCount != uiClosedFrame) { Pause(); return; }
 
             // Checkpoint: hub platformuna herhangi bir şekilde değmek yeter (konmasa, çarpıp düşse bile).
             // İlerleme yüksekliğe göre: sadece mevcut checkpoint'ten yukarıdaki hub sayılır.
@@ -267,6 +268,8 @@ namespace Antjam.Core
                 hud.HoldProgress = 0f;
                 // (Emir) İlk kanat Usta'nın hediyesi: o gelmeden tasarım ekranı (boya/yazı) açılmasın
                 if (Survival.Onboarding.GiftPending) hud.Prompt = "[E]  Usta Kiwi'den ilk kanadını al";
+                // (Emir) Hediye kanat kopana kadar tezgâh kapalı: önce uçmayı öğren
+                else if (Survival.Onboarding.BenchLocked) { if (Input.GetKeyDown(KeyCode.E)) hud.ShowToast("Usta: Önce hediye kanatla uç!", 2.5f); }
                 else
                 {
                     hud.Prompt = kiwi.Design == null ? "[E]  Usta Kiwi ile kanat yap" : "[E]  Kanadı yeniden yap / onar";
@@ -319,8 +322,11 @@ namespace Antjam.Core
             hud.ShowMessage("Kanatlar takıldı!  Shift ile koş, hızlanınca Space ile havalan", 6f);
         }
 
+        int uiClosedFrame = -1;
+
         void OnCancelDesign()
         {
+            uiClosedFrame = Time.frameCount;
             kiwi.SetFrozen(false);
             if (kiwi.Design != null && (kiwi.WingsBroken || kiwi.WingHP < kiwi.Stats.maxHP - 0.5f))
             {

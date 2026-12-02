@@ -35,20 +35,30 @@ namespace Antjam.Survival
     /// <summary>Yerdeki her kiwi takas yapabilir. Teklif rastgele; takastan sonra bir süre yeni teklif yok.</summary>
     public class KiwiTrader : Interactable
     {
-        static readonly string[] Pitches =
+        // (Emir) Her emojiye bir kelime: 2-3 kelimelik çok basit sözler
+        static readonly (string text, string[] emo)[] Pitches =
         {
-            "Psst. Senin kanadın var mı? Yok mu? Neyse, takas?",
-            "Bunu göl kenarında buldum. Senin olabilir. Bedeli var tabii.",
-            "Ben de uçmayı denedim. Malzemem kaldı, ister misin?",
-            "Taze odun, az kullanılmış metal! Kiwi garantili!",
-            "Takas yaparsan sana çukurun sırrını söylerim. Şaka. Sır yok.",
+            ("Takas? Takas!", new[] { "smile", "question" }),
+            ("Gölden buldum!", new[] { "drop", "laugh" }),
+            ("Kanatsız kaldım.", new[] { "sad", "wing" }),
+            ("Odun! Metal!", new[] { "wood", "metal" }),
+            ("Sır yok!", new[] { "surprised", "laugh" }),
         };
-        static readonly string[] Thanks = { "Anlaştık!", "İyi uçuşlar!", "Bol rüzgâr!", "Ticaret güzeldir." };
+        static readonly (string text, string[] emo)[] Thanks =
+        {
+            ("Anlaştık, dostum!", new[] { "smile", "heart" }),
+            ("İyi uçuşlar!", new[] { "wing", "wind" }),
+            ("Bol rüzgâr!", new[] { "wind", "sparkle" }),
+            ("Takas güzel!", new[] { "heart", "music" }),
+        };
 
         public static float PriceBonus = 1f; // rastgele olay: takas indirimi
 
         public TradeOffer Offer { get; private set; }
         public string Pitch { get; private set; }
+        /// <summary>(Emir) Açılış sözünün ve son cevabın emojileri.</summary>
+        public string[] PitchEmojis { get; private set; }
+        public string[] ReplyEmojis { get; private set; }
 
         KiwiNPC npc;
         float cooldownUntil;
@@ -63,7 +73,8 @@ namespace Antjam.Survival
         void NewOffer()
         {
             Offer = TradeOffer.Random();
-            Pitch = Pitches[Random.Range(0, Pitches.Length)];
+            var p = Pitches[Random.Range(0, Pitches.Length)];
+            Pitch = p.text; PitchEmojis = p.emo;
         }
 
         public override bool Available =>
@@ -79,12 +90,14 @@ namespace Antjam.Survival
             var inv = Inventory.Instance;
             if (inv == null || inv.Get(Offer.give) < Offer.giveAmount)
             {
-                reply = "Yeterince " + Inventory.Name(Offer.give).ToLower() + " yok gibi...";
+                reply = Inventory.Name(Offer.give) + " az.";
+                ReplyEmojis = new[] { Offer.give == Resource.Wood ? "wood" : Offer.give == Resource.Metal ? "metal" : "fabric", "sad" };
                 return false;
             }
             inv.Add(Offer.give, -Offer.giveAmount);
             inv.Add(Offer.get, Mathf.RoundToInt(Offer.getAmount * PriceBonus));
-            reply = Thanks[Random.Range(0, Thanks.Length)];
+            var th = Thanks[Random.Range(0, Thanks.Length)];
+            reply = th.text; ReplyEmojis = th.emo;
             cooldownUntil = Time.time + 45f;
             NewOffer();
             return true;
