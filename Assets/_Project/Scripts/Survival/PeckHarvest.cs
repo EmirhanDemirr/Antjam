@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 namespace Antjam.Survival
 {
     /// <summary>
-    /// (Emir) Yerdeyken sol tık: kiwi gagasını vurur. Yakındaki kaynağa her vuruş biraz ilerleme ekler; yeterince vurunca
+    /// (Emir) Yerde ya da suda sol tık: kiwi gagasını vurur. Yakındaki kaynağa her vuruş biraz ilerleme ekler; yeterince vurunca
     /// o kaynağın malzemesi envantere girer (ağaç → odun, hurda → metal, saz → kumaş). E ile toplama da aynen çalışır.
     /// Görsel olarak sadece "Visual" kökünü öne eğer: kiwi modeli değişse de çalışır.
     /// </summary>
@@ -70,7 +70,9 @@ namespace Antjam.Survival
         void Update()
         {
             if (kiwi == null) return;
-            bool canPeck = kiwi.CurrentMode == KiwiController.Mode.Ground && kiwi.InputEnabled
+            // Suda da gagalanır: sazlar göl kıyısında, toplama ipucu suda da görünüyor
+            bool surface = kiwi.CurrentMode == KiwiController.Mode.Ground || kiwi.CurrentMode == KiwiController.Mode.Water;
+            bool canPeck = surface && kiwi.InputEnabled
                            && (game == null || game.CurrentState == GameManager.State.Play)
                            && Cursor.lockState == CursorLockMode.Locked;
 
