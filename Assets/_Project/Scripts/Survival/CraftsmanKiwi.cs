@@ -10,26 +10,26 @@ namespace Antjam.Survival
     {
         public static CraftsmanKiwi Current { get; private set; }
 
-        // (Emir) Kısa, hafif mağara adamı ama tatlı; her sözün üstünde emojileri
+        // (Emir) Her emojiye bir kelime: 2-3 kelimelik çok basit sözler
         static readonly (string text, string[] emo)[] Greetings =
         {
-            ("Malzeme getir. Usta kanat yapar.", new[] { "wing", "sparkle" }),
-            ("Kumaş hafif. Metal güçlü. Sen seç.", new[] { "fabric", "metal" }),
-            ("Uzun kanat iyi süzülür, evlat.", new[] { "wing", "wind" }),
-            ("Odun iyi. Çok odun daha iyi.", new[] { "wood", "laugh" }),
-            ("Biri hep metal yaptı. Göle düştü. Plop.", new[] { "metal", "drop" }),
+            ("Odun, metal, kumaş?", new[] { "wood", "metal", "fabric" }),
+            ("Kanat yapalım!", new[] { "wing", "sparkle" }),
+            ("Kumaş hafif.", new[] { "fabric", "wind" }),
+            ("Metal hızlı.", new[] { "metal", "wind" }),
+            ("Metal. Göl. Plop!", new[] { "metal", "drop", "laugh" }),
         };
         static readonly (string text, string[] emo)[] NotEnough =
         {
-            ("Malzeme az. Git topla!", new[] { "sad" }),
-            ("Odun yok, kanat yok.", new[] { "wood", "sad" }),
-            ("Kiwilerle takas et. Onlarda çok var.", new[] { "smile", "heart" }),
+            ("Malzeme yok?", new[] { "sad", "question" }),
+            ("Odun az.", new[] { "wood", "sad" }),
+            ("Takas dene!", new[] { "smile", "heart" }),
         };
         static readonly (string text, string[] emo)[] Built =
         {
-            ("Kanat hazır! Koş, uç!", new[] { "party" }),
-            ("Kırarsan getir. Usta onarır.", new[] { "wing", "heart" }),
-            ("Beyaz rüzgâr bul. Yukarı uç!", new[] { "wind", "sparkle" }),
+            ("Kanat hazır!", new[] { "party", "wing" }),
+            ("Rüzgâr bul!", new[] { "wind", "sparkle" }),
+            ("Kırarsan getir.", new[] { "wing", "heart" }),
         };
         public string Line { get; private set; }
         /// <summary>(Emir) Sözün üstünde gösterilecek emojiler ve sözün başladığı an.</summary>

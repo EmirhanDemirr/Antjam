@@ -35,21 +35,21 @@ namespace Antjam.Survival
     /// <summary>Yerdeki her kiwi takas yapabilir. Teklif rastgele; takastan sonra bir süre yeni teklif yok.</summary>
     public class KiwiTrader : Interactable
     {
-        // (Emir) Kısa, hafif mağara adamı ama tatlı; her sözün üstünde emojileri
+        // (Emir) Her emojiye bir kelime: 2-3 kelimelik çok basit sözler
         static readonly (string text, string[] emo)[] Pitches =
         {
-            ("Psst. Takas? Takas iyi.", new[] { "smile", "heart" }),
-            ("Göl kenarında buldum. Bedava değil.", new[] { "drop", "laugh" }),
-            ("Ben uçamadım. Malzeme kaldı. İster?", new[] { "sad", "wing" }),
-            ("Taze odun! Az paslı metal!", new[] { "wood", "metal" }),
-            ("Takas yap, sır söylerim. Şaka. Sır yok.", new[] { "surprised", "laugh" }),
+            ("Takas? Takas!", new[] { "smile", "question" }),
+            ("Gölden buldum!", new[] { "drop", "laugh" }),
+            ("Kanatsız kaldım.", new[] { "sad", "wing" }),
+            ("Odun! Metal!", new[] { "wood", "metal" }),
+            ("Sır yok!", new[] { "surprised", "laugh" }),
         };
         static readonly (string text, string[] emo)[] Thanks =
         {
-            ("Anlaştık!", new[] { "smile", "heart" }),
-            ("İyi uç!", new[] { "wing" }),
-            ("Bol rüzgâr!", new[] { "wind" }),
-            ("Takas güzel.", new[] { "heart" }),
+            ("Anlaştık, dostum!", new[] { "smile", "heart" }),
+            ("İyi uçuşlar!", new[] { "wing", "wind" }),
+            ("Bol rüzgâr!", new[] { "wind", "sparkle" }),
+            ("Takas güzel!", new[] { "heart", "music" }),
         };
 
         public static float PriceBonus = 1f; // rastgele olay: takas indirimi
@@ -90,8 +90,8 @@ namespace Antjam.Survival
             var inv = Inventory.Instance;
             if (inv == null || inv.Get(Offer.give) < Offer.giveAmount)
             {
-                reply = "Sende " + Inventory.Name(Offer.give).ToLower() + " az. Takas yok.";
-                ReplyEmojis = new[] { "sad" };
+                reply = Inventory.Name(Offer.give) + " az.";
+                ReplyEmojis = new[] { Offer.give == Resource.Wood ? "wood" : Offer.give == Resource.Metal ? "metal" : "fabric", "sad" };
                 return false;
             }
             inv.Add(Offer.give, -Offer.giveAmount);
