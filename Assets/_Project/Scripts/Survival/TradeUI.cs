@@ -111,6 +111,9 @@ namespace Antjam.Survival
             // 5) tüccarın sözü
             string quote = "“" + (reply ?? trader.Pitch) + "”";
             UIKit.Print(new Rect(p.x + 250f, p.y + 14f, p.width - 280f, 64f), quote, stQuote, Ink, false);
+            // (Emir) sözle ilgili emojiler, kartın üstünde boşlukla, sözün hizasına dağılmış
+            EmojiStrip.Draw(new Rect(p.x + 250f, r.y - 66f, p.width - 280f, 56f),
+                            reply != null ? trader.ReplyEmojis : trader.PitchEmojis, 46f, reply != null ? now - resultAt : age);
 
             // 6) teklif: [2 odun] → [2 kumaş]
             var offer = trader.Offer;

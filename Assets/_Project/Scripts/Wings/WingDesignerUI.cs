@@ -142,7 +142,9 @@ namespace Antjam.Wings
             GUI.Label(new Rect(r.x + 20, r.y + 12, r.width - 30, 34), "USTA KIWI", UIKit.Label);
             var st = new GUIStyle(UIKit.Small) { fontStyle = FontStyle.Italic };
             st.normal.textColor = UIKit.Text;
-            GUI.Label(new Rect(r.x + 20, r.y + 52, r.width - 34, r.height - 60), "“" + usta.Line + "”", st);
+            GUI.Label(new Rect(r.x + 20, r.y + 112, r.width - 34, r.height - 120), "“" + usta.Line + "”", st);
+            // (Emir) sözle ilgili emojiler, sözün üstünde
+            Survival.EmojiStrip.Draw(new Rect(r.x + 24, r.y + 52, r.width - 48, 48), usta.LineEmojis, 40f, Time.unscaledTime - usta.LineTime);
         }
 
         void Apply(WingDesign d)

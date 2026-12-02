@@ -150,7 +150,7 @@ namespace Antjam.Survival
                 return;
             }
 
-            int need = target.kind == Harvestable.Kind.Tree ? treePecks : target.kind == Harvestable.Kind.Reed ? reedPecks : scrapPecks;
+            int need = target.pickup ? scrapPecks : target.kind == Harvestable.Kind.Tree ? treePecks : target.kind == Harvestable.Kind.Reed ? reedPecks : scrapPecks;
             if (lastHit.TryGetValue(target, out float lt) && Time.time - lt > progressTimeout) progress.Remove(target);
             progress.TryGetValue(target, out float p);
             p = Mathf.Min(1f, p + 1f / Mathf.Max(1, need));
