@@ -141,6 +141,7 @@ namespace Antjam.Audio
             StrikeCount = HurtCount = TalkCount = NamCount = ClickCount = 0; Mood = MusicMood.Auto;
             FlapSoundCount = StrongFlapSoundCount = 0; Intro = false; s_subDue = -1f;
             s_hurtTime = s_talkTime = s_namTime = s_clickTime = -100f;
+            Voiced = null; MostTalkingAtOnce = 0; s_talker = 0; for (int i = 0; i < s_talkers.Length; i++) s_talkers[i] = default;
         }
 
         /// <summary>The player's flight state. Call once per physics step (or per frame).</summary>
@@ -341,16 +342,38 @@ namespace Antjam.Audio
             return true;
         }
 
-        /// <summary>A kiwi says something short and cute at that place. minGap: seconds since the last voice.</summary>
-        public static bool Talk(Vector3 position, float volume = 1f, float minGap = 0.3f)
+        /// <summary>A kiwi says something short and cute at that place. minGap: seconds since the last voice.
+        /// pitch: 1 = as recorded (an excited kiwi speaks higher). At most voiceMaxAtOnce kiwis talk at once; each
+        /// voice that joins is a little quieter than the one before, so a crowd does not clip the output.</summary>
+        public static bool Talk(Vector3 position, float volume = 1f, float minGap = 0.3f, float pitch = 1f)
         {
             float now = Time.unscaledTime;
             if (now - s_talkTime < minGap || !Has(Sfx.KiwiTalk)) return false;
+            var settings = FlightAudioSettings.Get();
+            int busy = TalkingNow;
+            if (busy >= Mathf.Max(1, settings.voiceMaxAtOnce)) return false;
             s_talkTime = now;
             TalkCount++;
-            Play(Sfx.KiwiTalk, position, volume);
+            var handle = Play(Sfx.KiwiTalk, position, volume / (1f + settings.voiceCrowdTrim * busy));
+            if (!Mathf.Approximately(pitch, 1f)) handle.SetPitch(pitch);
+            s_talkers[s_talker] = handle; s_talker = (s_talker + 1) % s_talkers.Length;
+            if (busy + 1 > MostTalkingAtOnce) MostTalkingAtOnce = busy + 1;
             return true;
         }
+
+        /// <summary>Kiwis talking right now (kiwi_talk voices still sounding).</summary>
+        public static int TalkingNow
+        {
+            get { int n = 0; for (int i = 0; i < s_talkers.Length; i++) if (s_talkers[i].IsValid) n++; return n; }
+        }
+        /// <summary>The most kiwis that talked at the same moment so far. For tests.</summary>
+        public static int MostTalkingAtOnce { get; private set; }
+        static readonly AudioHandle[] s_talkers = new AudioHandle[8];
+        static int s_talker;
+
+        /// <summary>A kiwi's voice (kiwi_talk, kiwi_hurt, kiwi_viu) started at a place: its id, the place, the voice.
+        /// VoiceLobby listens to this to show who is speaking.</summary>
+        public static event System.Action<string, Vector3, AudioHandle> Voiced;
 
         /// <summary>Nam nam: a beak at work at that place (gathering, pecking).</summary>
         public static bool Nam(Vector3 position, float volume = 1f)
@@ -405,6 +428,7 @@ namespace Antjam.Audio
             var handle = GameAudio.Play(e, position);
             float v = volume * SfxVolume;
             if (!Mathf.Approximately(v, 1f)) handle.SetVolume(v);
+            if (Voiced != null && handle.IsValid && (id == Sfx.KiwiTalk || id == Sfx.KiwiHurt || id == Sfx.KiwiViu)) Voiced(id, position, handle);
             return handle;
         }
 

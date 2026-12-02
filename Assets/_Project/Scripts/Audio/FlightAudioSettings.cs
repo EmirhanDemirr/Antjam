@@ -169,6 +169,32 @@ namespace Antjam.Audio
         [Range(0f, 1f)] public float fallWhistleMeteorChance = 0.5f;
         public float fallWhistleMinGap = 1.5f;
 
+        [Header("Sesli sohbet hissi (isim etiketi, kalabalık konuşma, toplu tepki, mikrofon rengi)")]
+        [Tooltip("Konuşan kiwinin üstünde isim etiketi (PLAYER 7) ve ses çubukları.")]
+        public bool voiceTags = true;
+        [Tooltip("Konuşan kiwinin etiketi bu uzaklığa kadar görünür (m). Yakındaki kiwilerin isimleri konuşmasalar da soluk görünür: şu uzaklığa kadar (0: yalnız konuşanlar).")]
+        public float voiceTagRange = 45f, voiceTagNearRange = 9f;
+        [Tooltip("Aynı anda en çok bu kadar etiket çizilir.")]
+        [Range(1, 24)] public int voiceTagMax = 10;
+        [Tooltip("Kalabalıkta kiwiler birbirinin sözünü keser: biri konuşunca yanındakiler üstüne cevap verir.")]
+        public bool voiceCrowd = true;
+        [Tooltip("Yakında en az bu kadar kiwi varsa kalabalık sayılır.")]
+        public int voiceCrowdFrom = 4;
+        [Tooltip("Aynı anda en çok bu kadar kiwi konuşur (kiwi_talk olayının maxVoices değerini geçmesin). Her ek ses öncekileri şu oranda kısar: çıkış kırpmasın.")]
+        [Range(1, 6)] public int voiceMaxAtOnce = 3;
+        [Range(0f, 1f)] public float voiceCrowdTrim = 0.2f;
+        [Tooltip("Olaylara toplu tepki: yakında sonic burst, sert çakılma, kanat kırılması.")]
+        public bool voiceReactions = true;
+        [Tooltip("Sonic burst'e bu uzaklıktaki kiwiler tepki verir (m); çakılmaya bunun yarısındakiler. En çok şu kadar kiwi, iki tepki arası en az şu kadar saniye.")]
+        public float voiceReactRange = 55f;
+        [Range(1, 8)] public int voiceReactMax = 5;
+        public float voiceReactGap = 4f;
+        [Tooltip("Uzaktaki kiwi sesleri mikrofondan geliyormuş gibi incelir (tizler ve baslar kırpılır). Unity'nin kendi filtreleriyle; Steam Audio yok.")]
+        public bool voiceMic = true;
+        [Tooltip("İncelmenin gücü: 0 = yok, 1 = telsiz gibi. Şu uzaklıkta başlar, şu uzaklıkta tam olur (m).")]
+        [Range(0f, 1f)] public float voiceMicAmount = 0.5f;
+        public float voiceMicNear = 6f, voiceMicFar = 40f;
+
         [Tooltip("Uçuş seti bu kadar tur çaldıktan sonra öbür uçuş setine geçilir (0: geçilmez).")]
         public int musicSwapAfterLoops = 2;
         [Tooltip("Set değişirken eskisinin sönme süresi (sn) ve katmanların açılıp kapanma süresi (sn).")]

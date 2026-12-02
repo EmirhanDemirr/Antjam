@@ -303,3 +303,43 @@ bir şeyin sesi.
 uzaklaşmaz). 110 m'de süzülürken yanından geçen meteor: 1,27'den 0,85'e. Düşürülen üç koloni kiwisinde ıslık inişten 1,0 sn
 önce başladı, inişten 0,4 sn sonra ses yoktu. Islık anında çıkış tepesi -7 ile -18 dB arası. Kulakla dinlenmedi; sıklık ve
 seviye tahmin, fazla gelirse `fallWhistleMeteorChance` ve `fallWhistleVolume` düşürülür.
+
+## Sesli sohbet hissi: isim etiketi, kalabalık, toplu tepki, mikrofon rengi (2 Ara 2026)
+
+Oyun, herkesin mikrofonunu açıp konuştuğu kalabalık bir online oyun gibi hissettiriyor (uzaklığa göre açılıp kısılan kiwi
+sesleri, PLAYER 1, emoji balonları). Bu his dört küçük ekle büyütüldü. Hiçbiri sahneye, prefab'a ya da başkasının koduna
+dokunmaz; hepsinin `FlightAudioSettings` > "Sesli sohbet hissi" altında ayrı anahtarı var. **Steam Audio kullanılmadı**
+(aşağıda neden).
+
+- **İsim etiketi** (`VoiceLobby`, `voiceTags`): konuşan kiwinin ayak ucunda "PLAYER 7" yazan siyah beyaz bir plaka ve ses
+  sürdükçe oynayan üç çubuk çıkar; ses bitince 0,9 sn'de söner. 9 m içindeki kiwilerin adı konuşmasalar da soluk görünür
+  (`voiceTagNearRange`, 0 = yalnız konuşanlar). Numara koloninin verdiği sıradan gelir (`Kiwi_5` > PLAYER 7), aynı kiwi hep
+  aynı adı taşır; PLAYER 1 rakiptir. Baş üstü emoji balonlarına ait olduğu için plaka ayak ucundadır. Düşerken ıslık çalan
+  kiwi de plakasıyla düşer. En çok `voiceTagMax` (10) plaka, 45 m'ye kadar; yalnızca oyun ve giriş düşüşü sırasında.
+- **Kalabalıkta üst üste konuşma** (`GameVoices`, `voiceCrowd`): yakında en az 4 kiwi varsa, biri konuşunca 8 m içindeki bir
+  ya da iki komşusu 0,14-0,3 sn sonra üstüne cevap verir (kayıtlar 0,2-0,34 sn, yani gerçekten üst üste biner).
+- **Ses tavanı** (`FlightAudio.Talk`, `voiceMaxAtOnce` = 3, `voiceCrowdTrim` = 0,2): aynı anda en çok 3 kiwi konuşur; araya
+  giren her ses bir öncekinden biraz kısık çalar. Emirhan'ın emoji sesleri de aynı kapıdan geçtiği için tavana dahildir.
+- **Toplu tepki** (`GameVoices`, `voiceReactions`): oyuncu 55 m içinde sonic burst atınca en yakın 5 kiwi, 12 m/sn üstü
+  çakılınca ya da kanadı kırılınca 27 m içindeki 3 kiwi sırayla (yakından uzağa, 0,13-0,24 sn arayla) daha tiz ve yüksek
+  bağırır; en yakın üçü emoji de atar (şaşkın, ünlem, gülme, sersem; `EmoteSystem.Show`). İki tepki arası en az 4 sn.
+- **Mikrofon rengi** (`VoiceLobby`, `voiceMic`, `voiceMicAmount` = 0,5): kiwi sesi 6 m'den sonra incelmeye başlar, 40 m'de
+  tam olur: tizler ve baslar kırpılır (yarı güçte 8,4 kHz alçak geçiren ve 67 Hz yüksek geçiren; tam güçte 3,2 kHz ve
+  450 Hz, telsiz gibi). Unity'nin kendi `AudioLowPassFilter` / `AudioHighPassFilter` bileşenleri; yalnızca o an çalan kiwi
+  sesine takılır, ses bitince kapatılır.
+
+**Steam Audio neden yok:** HRTF, engel arkasında boğulma ve yansıma verir; açık havada geçen, hoparlörden dinlenecek bir
+jam oyununda kazancı küçük. Karşılığında yerel eklenti (her platform için ayrı ikili dosya), `ProjectSettings` değişikliği,
+her ses kaynağına bileşen ve sahne geometrisinin işaretlenmesi gerekir; build'i ve beş kişinin projesini teslimden önce
+riske atar. Aynı "uzaktan, mikrofondan gelen ses" hissi yukarıdaki iki filtreyle, sıfır bağımlılıkla veriliyor.
+
+**Ölçüm (Play modu, `Main`, kolonide 31-45 kiwi):** kalabalığın içinde 30 sn'de 25-28 konuşma; bunların 8-9'u sohbet
+(8-11 üstüne cevap). Aynı anda en çok 3 ses (tavan tuttu), çıkış tepesi -8,8 ile -13,4 dB arası (kırpma yok). Her ses bir
+kiwiyle eşleşti (eşleşmeyen 0); plakalar ekran görüntüsünde doğru kiwilerin altında. Sonic burst'e 5, çakılmaya 3, kanat
+kırılmasına 3-6 cevap; 4 sn dolmadan gelen ikinci tetik reddedildi. Filtre 40 m ve ötesinde 8390 Hz / 67 Hz'e indi, 10 m'de
+19,6 kHz / 13 Hz (neredeyse kapalı). `VoiceLobby` karede en çok 2,0 ms (güncelleme) ve 3,4 ms (çizim) sürdü; yazı tipinin
+ilk çizildiği tek karede 20 ms. Konsolda hata yok. macOS build'i bu kodla alındı ve açıldı (menü ve oyun sahnesi, log temiz).
+
+**Açık kalanlar:** hiçbiri kulakla dinlenmedi; mikrofon rengi ve tepki sıklığı tahmin. Altı koşunun üçünde editörde
+0,2-1 sn'lik kare takılmaları görüldü; yeni özellikler kapalıyken de oldu, 170 sn'lik son koşuda (hepsi açık) hiç olmadı,
+kaynağı bulunamadı. Build'de oyun sahnesinde bu ekler elle denenmedi. Windows build'i hiç denenmedi.

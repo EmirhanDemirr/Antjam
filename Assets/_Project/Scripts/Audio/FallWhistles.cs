@@ -208,6 +208,7 @@ namespace Antjam.Audio
             _lastStart = Time.unscaledTime;
             _lastVoice = voice;
             WhistleCount++;
+            if (f.npc != null && VoiceLobby.Instance != null) VoiceLobby.Instance.Speak(f.npc, source);   // its name tag
             return true;
         }
 
