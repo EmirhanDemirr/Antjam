@@ -19,6 +19,8 @@ namespace Antjam.Survival
     {
         [Header("Malzeme hedefi (ilk kanat için)")]
         public int needWood = 3, needFabric = 2, needMetal = 0;
+        [Tooltip("(Emir) Temel eğitim bittikten bu kadar sn sonra hediye kanat kopar (havadaysa; yerdeyse ilk kalkışta)")]
+        public float freeFlightSeconds = 5f;
 
         GameManager game;
         KiwiController kiwi;
@@ -26,6 +28,16 @@ namespace Antjam.Survival
         float nextFind;
         bool welcomed;
         float groundTime;
+        bool hasCraftsman;
+
+        /// <summary>(Emir) Usta'nın hediye kanadı henüz verilmedi: tezgâhta tasarım ekranı açılmasın.</summary>
+        public static bool GiftPending { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { GiftPending = false; }
+
+        void OnEnable() { Moves.MovesTutorial.BasicsFinished += OnBasicsFinished; }
+        void OnDisable() { Moves.MovesTutorial.BasicsFinished -= OnBasicsFinished; }
 
         // hedef
         int stage = -1; float stageChangedAt = -10f; string text, sub;
@@ -53,13 +65,19 @@ namespace Antjam.Survival
                 if (game == null) game = FindAnyObjectByType<GameManager>();
                 if (kiwi == null) kiwi = game != null ? game.kiwi : FindAnyObjectByType<KiwiController>();
                 if (hud == null) hud = game != null ? game.hud : FindAnyObjectByType<GameHUD>();
+                hasCraftsman = FindAnyObjectByType<CraftsmanKiwi>() != null;
             }
+            // (Emir) Hediye bekleniyor: tezgâhta E tasarım ekranını açmasın (Usta yoksa beklemeye gerek yok)
+            GiftPending = !gifted && hasCraftsman && kiwi != null && kiwi.Design == null;
+            // (Emir) Takas/duraklatma sırasında Usta'nın konuşması beklesin, satırlar kaçmasın
+            if (game != null && game.CurrentState != GameManager.State.Play && giftLine >= 0) giftLineStart += Time.deltaTime;
             if (game == null || kiwi == null || game.CurrentState != GameManager.State.Play) return;
 
             SplashCue();
             Welcome();
             CraftsmanGift();
             Milestones();
+            UpdateTour();
             UpdateGoal();
         }
 
@@ -70,14 +88,27 @@ namespace Antjam.Survival
             ("Buradan tek çıkış var: uçmak. Al, ilk kanadın benden hediye!", new[] { "wing", "sparkle" }),
             ("Shift ile koş, hızlanınca Space'e bas: havalanırsın. Havada Space ile çırp.", new[] { "wind" }),
             ("Beyaz yükselen akımlara gir, seni yukarı taşır. Daire çizerek yüksel!", new[] { "sparkle" }),
-            ("Kanadın kırılırsa malzeme getir: ağaçtan odun, sazdan kumaş, hurdadan metal. Yenisini yaparım.", new[] { "wing", "heart" }),
-            ("Haydi, yukarı! Çukurun ağzında görüşürüz.", new[] { "laugh" }),
+            ("Yalnız bu kanat eski, çok dayanmaz. Kırılırsa malzeme getir, yenisini birlikte yaparız.", new[] { "wing", "heart" }),
+            ("Haydi, önce bir dene bakalım!", new[] { "laugh" }),
         };
+
+        // (Emir) Hediye kanat temel eğitimden sonra dağılır; Usta malzemelerin işini anlatır, oyuncu kendi kanadını yapar
+        static readonly (string text, string[] emote)[] MaterialTalk =
+        {
+            ("Eyvah, hediye kanat dayanmadı! Kendi kanadını yapma zamanı.", new[] { "sad", "wing" }),
+            ("ODUN: dengeli ve sağlam. Her işe yarar, ilk kanat için en güvenlisi.", new[] { "wing" }),
+            ("METAL: çok hızlı ivmelenir, kayaları kırar, az sersemletir... ama ağırdır, enerjini çabuk bitirir.", new[] { "wind" }),
+            ("KUMAŞ: hafiftir, uzun süzülür, enerjin çabuk dolar... ama kayaya çarparsan uzun sersemlersin.", new[] { "sparkle" }),
+            ("Yakındaki bir ağacı, bir hurdayı ve bir sazı işaretledim: git topla (sol tık: gagala), sonra tezgâhta karışımını sen seç!", new[] { "laugh" }),
+        };
+
         const float GiftLineTime = 4.2f;
         bool gifted;
         int giftLine = -1; float giftLineStart;
+        (string text, string[] emote)[] talk = GiftTalk;
+        Wings.WingDesign giftDesign;
+        bool giftBroken;
         CraftsmanKiwi giver;
-        float nextGiverSearch;
 
         void CraftsmanGift()
         {
@@ -88,15 +119,16 @@ namespace Antjam.Survival
                 return;
             }
             if (gifted || kiwi.Design != null || kiwi.CurrentMode != KiwiController.Mode.Ground) return;
-            if (Time.time < nextGiverSearch) return;
-            nextGiverSearch = Time.time + 0.3f;
-            CraftsmanKiwi best = null; float bd = 4.8f * 4.8f;
+            // (Emir) Tezgâhta / Usta'nın yanında bir kez E: kanat hemen takılır, tasarım paneli açılmaz
+            if (!Input.GetKeyDown(KeyCode.E)) return;
+            var bench = Workbench.Nearest(kiwi.transform.position);
+            CraftsmanKiwi best = null; float bd = float.MaxValue;
             foreach (var c in FindObjectsByType<CraftsmanKiwi>())
             {
                 float d = (c.transform.position - kiwi.transform.position).sqrMagnitude;
                 if (d < bd) { bd = d; best = c; }
             }
-            if (best == null) return;
+            if (best == null || (bench == null && bd > 4.8f * 4.8f)) return;
             gifted = true;
             giver = best;
             giftLine = -1;
@@ -107,30 +139,146 @@ namespace Antjam.Survival
         {
             giftLine++;
             giftLineStart = Time.time;
-            if (giftLine >= GiftTalk.Length) { giftLine = -1; return; }
-            var line = GiftTalk[giftLine];
+            if (giftLine >= talk.Length) { giftLine = -1; return; }
+            var line = talk[giftLine];
             if (giver != null)
             {
                 EmoteSystem.Instance?.ShowFor(giver.transform, 1.25f, GiftLineTime - 0.4f, line.emote);
                 Audio.FlightAudio.Talk(giver.transform.position, 0.8f, 0.1f);
             }
-            if (giftLine == 1 && kiwi.Design == null)
+            if (talk == GiftTalk && giftLine == 0 && kiwi.Design == null)
             {
-                // Hediye kanat: ücretsiz, dengeli şablon
-                kiwi.EquipWings(Wings.WingDesign.Default());
+                // Hediye kanat: ücretsiz, dengeli şablon (boya/yazı ekranına girmeden)
+                giftDesign = Wings.WingDesign.Default();
+                kiwi.EquipWings(giftDesign);
                 hud?.FloatText(kiwi.transform.position + Vector3.up * 0.4f, "İlk kanat — Usta'dan hediye!", true);
                 EmoteSystem.Instance?.ShowFor(kiwi.transform, 1.15f, 3f, "laugh", "heart");
             }
         }
 
+        // ------------------------------------------------------------ (Emir) temel uçuş eğitimi bitti: hediye kanat dağılır
+        void OnBasicsFinished()
+        {
+            if (giftBroken || kiwi == null || giftDesign == null || kiwi.Design != giftDesign) return;
+            giftBroken = true;
+            StartCoroutine(BreakGift());
+        }
+
+        System.Collections.IEnumerator BreakGift()
+        {
+            // Önce serbest uçuş: oyuncu uçma hissini tatsın, kanat havadayken kopsun
+            hud?.ShowMessage("Harika! Biraz daha uç, kanadın tadını çıkar...", 4f);
+            float air = 0f;
+            while (kiwi != null && kiwi.Design == giftDesign && (air < freeFlightSeconds || kiwi.CurrentMode != KiwiController.Mode.Air))
+            {
+                if (game != null && game.CurrentState == GameManager.State.Play) air += Time.deltaTime;
+                yield return null;
+            }
+            if (kiwi == null || kiwi.Design != giftDesign) yield break; // bu arada kendi kanadını yaptıysa dokunma
+            Vector3 p = kiwi.transform.position;
+            for (int i = 0; i < 5; i++)
+                Moves.MovesFx.Fragments(p + Random.insideUnitSphere * 0.5f, Random.onUnitSphere + Vector3.up, new Color(0.9f, 0.9f, 0.9f, 0.95f), 0.07f);
+            Audio.FlightAudio.WingBreak();
+            if (game != null && game.cameraRig != null) game.cameraRig.Shake(0.4f);
+            kiwi.EquipWings(null);
+            hud?.ShowBanner("HEDİYE KANAT DAĞILDI!", "Kendi kanadını yapma zamanı");
+            EmoteSystem.Instance?.ShowFor(kiwi.transform, 1.15f, 3f, "sad", "wing");
+            celebratedWings = false; // yeni kanat takılınca yine kutlansın
+
+            // Yere/suya inince Usta malzemeleri anlatır
+            while (kiwi.CurrentMode == KiwiController.Mode.Air || kiwi.CurrentMode == KiwiController.Mode.Scripted
+                   || game == null || game.CurrentState != GameManager.State.Play)
+                yield return null;
+            yield return new WaitForSeconds(0.8f);
+            while (game.CurrentState != GameManager.State.Play || giftLine >= 0) yield return null;
+
+            giver = null; float bd = float.MaxValue;
+            foreach (var c in FindObjectsByType<CraftsmanKiwi>())
+            {
+                float d = (c.transform.position - kiwi.transform.position).sqrMagnitude;
+                if (d < bd) { bd = d; giver = c; }
+            }
+            talk = MaterialTalk;
+            giftLine = -1;
+            NextGiftLine();
+
+            // Konuşma bitince yakındaki birer ağaç, hurda ve saz işaretlenir: oyuncu onları toplar
+            while (giftLine >= 0) yield return null;
+            StartTour();
+        }
+
+        // ------------------------------------------------------------ (Emir) malzeme turu: birer odun, metal, kumaş
+        static readonly Harvestable.Kind[] TourKinds = { Harvestable.Kind.Tree, Harvestable.Kind.Scrap, Harvestable.Kind.Reed };
+        static readonly string[] TourNames = { "ODUN", "METAL", "KUMAŞ" };
+        readonly Harvestable[] tourTarget = new Harvestable[3];
+        readonly int[] tourBase = new int[3];
+        readonly bool[] tourDone = new bool[3];
+        bool tourActive;
+
+        bool TourComplete => tourDone[0] && tourDone[1] && tourDone[2];
+
+        void StartTour()
+        {
+            var inv = Inventory.Instance;
+            for (int k = 0; k < 3; k++)
+            {
+                tourDone[k] = false;
+                tourBase[k] = inv != null ? inv.Get(KindResource(k)) : 0;
+                tourTarget[k] = NearestOf(TourKinds[k]);
+                if (tourTarget[k] == null) tourDone[k] = true; // sahnede yoksa bekletme
+            }
+            tourActive = !TourComplete;
+        }
+
+        static Resource KindResource(int k) => k == 0 ? Resource.Wood : k == 1 ? Resource.Metal : Resource.Fabric;
+
+        Harvestable NearestOf(Harvestable.Kind kind)
+        {
+            Harvestable best = null; float bd = float.MaxValue;
+            Vector3 p = kiwi.transform.position;
+            foreach (var it in Interactable.All)
+            {
+                if (!(it is Harvestable h) || h.kind != kind || !h.Available) continue;
+                Vector3 d = h.Point - p;
+                float score = new Vector2(d.x, d.z).sqrMagnitude + d.y * d.y * 16f; // aynı kattakini tercih et
+                if (score < bd) { bd = score; best = h; }
+            }
+            return best;
+        }
+
+        void UpdateTour()
+        {
+            if (!tourActive) return;
+            var inv = Inventory.Instance;
+            for (int k = 0; k < 3; k++)
+            {
+                if (tourDone[k]) continue;
+                int have = inv != null ? inv.Get(KindResource(k)) : 0;
+                if (have > tourBase[k])
+                {
+                    tourDone[k] = true;
+                    stageChangedAt = Time.unscaledTime; // satır yeşil tikle zıplasın
+                    continue;
+                }
+                // Başkası topladı / kayboldu: en yakın yenisini göster
+                if (tourTarget[k] == null || !tourTarget[k].Available) tourTarget[k] = NearestOf(TourKinds[k]);
+                if (tourTarget[k] == null) tourDone[k] = true;
+            }
+            if (TourComplete)
+            {
+                tourActive = false;
+                hud?.ShowBanner("MALZEMELER TAMAM!", "Tezgâha dön: bu sefer kanadını sen tasarla");
+            }
+        }
+
         void DrawGiftTalk()
         {
-            if (giftLine < 0 || giftLine >= GiftTalk.Length) return;
+            if (giftLine < 0 || giftLine >= talk.Length) return;
             float age = Time.time - giftLineStart;
-            float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((GiftLineTime - age) / 0.25f + (giftLine < GiftTalk.Length - 1 ? 1f : 0f));
+            float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((GiftLineTime - age) / 0.25f + (giftLine < talk.Length - 1 ? 1f : 0f));
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, a);
-            var r = new Rect(UIKit.RefW * 0.5f - 520f, UIKit.RefH - 300f, 1040f, 112f);
+            var r = new Rect(UIKit.RefW * 0.5f - 520f, UIKit.RefH - 190f, 1040f, 112f);
             UIKit.Round(new Rect(r.x, r.y + 6f, r.width, r.height), new Color(0f, 0f, 0f, 0.3f), 22f);
             UIKit.Round(r, new Color(0.05f, 0.04f, 0.03f, 0.9f), 22f);
             // usta rozeti: kızıl daire + çekiç
@@ -147,11 +295,11 @@ namespace Antjam.Survival
             }
             UIKit.Print(new Rect(r.x + 112f, r.y + 12f, 300f, 24f), "USTA KİWİ", stTalkName, new Color(1f, 0.85f, 0.4f), false);
             // daktilo efekti: yazı harf harf belirir
-            string full = GiftTalk[giftLine].text;
+            string full = talk[giftLine].text;
             int n = Mathf.Clamp(Mathf.FloorToInt(age * 55f), 0, full.Length);
             UIKit.Print(new Rect(r.x + 112f, r.y + 38f, r.width - 140f, 64f), full.Substring(0, n), stTalk, Color.white, false);
             // ilerleme noktaları + ipucu
-            for (int i = 0; i < GiftTalk.Length; i++)
+            for (int i = 0; i < talk.Length; i++)
                 UIKit.Circle(new Vector2(r.xMax - 150f + i * 14f, r.yMax - 16f), 4f, i <= giftLine ? Color.white : new Color(1f, 1f, 1f, 0.25f));
             UIKit.Print(new Rect(r.xMax - 330f, r.yMax - 28f, 160f, 24f), "Enter: geç", stTalkHint, new Color(1f, 1f, 1f, 0.5f), false);
             GUI.color = old;
@@ -257,9 +405,17 @@ namespace Antjam.Survival
             else if (kiwi.WingsBroken)
             { s = 3; t = "Kanadın kırık — tezgâhta onar"; tgt = NearestBench(); sb = "E: Usta Kiwi"; }
             else if (!hasWings && !gifted)
-            { s = 1; t = "Usta Kiwi'ye git — ilk kanadın hediye!"; tgt = NearestBench(); sb = "tezgâhın yanındaki kiwiye yürü"; }
+            { s = 1; t = "Usta Kiwi'ye git — ilk kanadın hediye!"; tgt = NearestBench(); sb = "tezgâhta E"; }
             else if (giftLine >= 0)
             { s = 2; t = "Usta Kiwi'yi dinle"; sb = "Enter: geç"; }
+            else if (!hasWings && tourActive)
+            {
+                // (Emir) İşaretli kaynaklar: hangisi toplandı
+                s = 1; t = "İşaretli malzemeleri topla";
+                sb = "";
+                for (int k = 0; k < 3; k++) sb += (k > 0 ? "   ·   " : "") + TourNames[k] + (tourDone[k] ? " (tamam)" : "");
+                sb += "   —   sol tık: gagala";
+            }
             else if (!hasWings)
             {
                 int w = inv != null ? inv.Get(Resource.Wood) : 0, f = inv != null ? inv.Get(Resource.Fabric) : 0, m = inv != null ? inv.Get(Resource.Metal) : 0;
@@ -270,7 +426,7 @@ namespace Antjam.Survival
                     sb = $"Odun {Mathf.Min(w, needWood)}/{needWood}   ·   Kumaş {Mathf.Min(f, needFabric)}/{needFabric}" + (needMetal > 0 ? $"   ·   Metal {Mathf.Min(m, needMetal)}/{needMetal}" : "")
                          + "   —   sol tık: gagala";
                 }
-                else { s = 2; t = "Tezgâha git — Usta Kiwi kanat yapar"; tgt = NearestBench(); sb = "E: kanat tasarla"; }
+                else { s = 2; t = giftBroken ? "Tezgâha git — kendi kanadını tasarla" : "Tezgâha git — Usta Kiwi kanat yapar"; tgt = NearestBench(); sb = "E: kanat tasarla"; }
             }
             else if (kiwi.CurrentMode == KiwiController.Mode.Ground || kiwi.CurrentMode == KiwiController.Mode.Water)
             { s = 4; t = "Koş ve havalan"; sb = "Shift: koş   ·   hızlanınca Space"; }
@@ -352,6 +508,11 @@ namespace Antjam.Survival
             if (sub != null) UIKit.Print(new Rect(r.x + 48f, r.y + 36f, tw + 20f, 24f), sub, small, new Color(1f, 1f, 1f, 0.7f), false);
 
             if (target != null) DrawMarker(target.transform.position + Vector3.up * 2.6f);
+            // (Emir) malzeme turu: toplanmamış her kaynağın üstünde adı ve mesafesi
+            if (tourActive && giftLine < 0)
+                for (int k = 0; k < 3; k++)
+                    if (!tourDone[k] && tourTarget[k] != null)
+                        DrawMarker(tourTarget[k].Point + Vector3.up * (k == 0 ? 3.2f : 1.4f), TourNames[k], TourColors[k]);
             DrawGiftTalk();
         }
 
@@ -386,13 +547,16 @@ namespace Antjam.Survival
             return tri;
         }
 
-        void DrawMarker(Vector3 world)
+        static readonly Color[] TourColors = { new Color(1f, 0.62f, 0.3f), new Color(0.6f, 0.85f, 1f), new Color(0.6f, 1f, 0.6f) };
+
+        void DrawMarker(Vector3 world, string label = null, Color? tint = null)
         {
             var cam = Camera.main;
             if (cam == null) return;
             Vector3 vp = cam.WorldToViewportPoint(world);
             float dist = Vector3.Distance(kiwi.transform.position, world);
-            Color gold = new Color(1f, 0.85f, 0.4f);
+            Color gold = tint ?? new Color(1f, 0.85f, 0.4f);
+            string dText = (label != null ? label + "  " : "") + Mathf.RoundToInt(dist) + " m";
             bool onScreen = vp.z > 0f && vp.x > 0.04f && vp.x < 0.96f && vp.y > 0.06f && vp.y < 0.94f;
             if (onScreen)
             {
@@ -406,7 +570,7 @@ namespace Antjam.Survival
                 GUI.color = gold;
                 GUI.DrawTexture(new Rect(g.x - 14f, g.y + bob - 56f, 28f, 25f), tri);
                 GUI.color = old;
-                UIKit.Print(new Rect(g.x - 60f, g.y + bob - 24f, 120f, 26f), Mathf.RoundToInt(dist) + " m", MarkerStyle(18), Color.white);
+                UIKit.Print(new Rect(g.x - 110f, g.y + bob - 24f, 220f, 26f), dText, MarkerStyle(18), Color.white);
                 return;
             }
             // Ekran dışında: kenarda yönü gösteren ok
@@ -425,7 +589,7 @@ namespace Antjam.Survival
             UIKit.Circle(p, 22f, new Color(0f, 0f, 0f, 0.55f));
             UIKit.Line(tip, p - sd * 8f + side * 12f, gold, 5f);
             UIKit.Line(tip, p - sd * 8f - side * 12f, gold, 5f);
-            UIKit.Print(new Rect(p.x - 50f, p.y + 22f, 100f, 24f), Mathf.RoundToInt(dist) + " m", MarkerStyle(16), Color.white);
+            UIKit.Print(new Rect(p.x - 100f, p.y + 22f, 200f, 24f), dText, MarkerStyle(16), Color.white);
         }
     }
 }

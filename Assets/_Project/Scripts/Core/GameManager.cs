@@ -265,8 +265,13 @@ namespace Antjam.Core
             if (near != null && kiwi.CurrentMode == KiwiController.Mode.Ground)
             {
                 hud.HoldProgress = 0f;
-                hud.Prompt = kiwi.Design == null ? "[E]  Usta Kiwi ile kanat yap" : "[E]  Kanadı yeniden yap / onar";
-                if (Input.GetKeyDown(KeyCode.E)) OpenDesigner(near);
+                // (Emir) İlk kanat Usta'nın hediyesi: o gelmeden tasarım ekranı (boya/yazı) açılmasın
+                if (Survival.Onboarding.GiftPending) hud.Prompt = "[E]  Usta Kiwi'den ilk kanadını al";
+                else
+                {
+                    hud.Prompt = kiwi.Design == null ? "[E]  Usta Kiwi ile kanat yap" : "[E]  Kanadı yeniden yap / onar";
+                    if (Input.GetKeyDown(KeyCode.E)) OpenDesigner(near);
+                }
             }
             else UpdateInteraction();
 
