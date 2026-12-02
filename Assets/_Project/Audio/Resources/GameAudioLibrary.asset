@@ -35,3 +35,5 @@ MonoBehaviour:
     audioEvent: {fileID: 11400000, guid: 14b8689df232c4b6481e88df7680de35, type: 2}
   - id: splash
     audioEvent: {fileID: 11400000, guid: c9171f3458bb34050ac84bde01b03081, type: 2}
+  - id: kiwi_viu
+    audioEvent: {fileID: 11400000, guid: b23eb979d060d4150b1181c646f97c52, type: 2}

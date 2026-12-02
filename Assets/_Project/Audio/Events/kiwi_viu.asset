@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb051dd97bfea4637ae15faf9af24e35, type: 3}
+  m_Name: kiwi_viu
+  m_EditorClassIdentifier: GameAudio.Runtime::GameAudioToolkit.AudioEvent
+  clips:
+  - {fileID: 8300000, guid: 94fc14fd661a74c7083d3b1746ed1694, type: 3}
+  - {fileID: 8300000, guid: 1a2ac614202684d24bd3d0a4935d7965, type: 3}
+  volumeMin: 0.85
+  volumeMax: 1
+  pitchMinSemitones: -0.7
+  pitchMaxSemitones: 0.7
+  spatialBlend: 1
+  minDistance: 3
+  maxDistance: 60
+  rolloffMode: 0
+  loop: 0
+  mixerGroup: {fileID: 0}
+  cooldown: 0
+  maxVoices: 0
+  voiceStealMode: 0
+  avoidRepeat: 1
+  priority: 128
+  bpm: 0
+  firstBeatSeconds: 0

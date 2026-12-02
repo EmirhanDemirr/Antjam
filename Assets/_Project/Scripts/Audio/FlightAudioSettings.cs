@@ -156,6 +156,19 @@ namespace Antjam.Audio
         public float musicPeakMaxSeconds = 25.6f, musicPeakRestSeconds = 6.4f;
         [Tooltip("Uçuş müziğinin kuruluş süresi (sn): katmanlar bu süre içinde sırayla girer (hızlı uçuş ve sonic dolumu hızlandırır). Sessizlikten giren setin açılma süresi (sn).")]
         public float musicBuildSeconds = 16f, musicEntryFade = 3f;
+        [Header("Düşen kiwilerin ıslığı (kiwi_viu: koloni kiwileri düşerken ve meteor kiwiler)")]
+        public bool fallWhistle = true;
+        [Range(0f, 1f)] public float fallWhistleVolume = 0.65f;
+        [Tooltip("Islığın duyulduğu uzaklık (m): kiwi dinleyenin bu kadar yakınından geçecekse (ya da yakınına inecekse) çalar.")]
+        public float fallWhistleRange = 70f;
+        [Tooltip("Islık, en yakın geçişten (ya da inişten) bu kadar saniye önce başlar. Kayıt 1,6 sn.")]
+        public float fallWhistleLead = 0.9f;
+        [Tooltip("Doppler abartısı: 1 = gerçek hava, 0 = perde kaymaz. Yaklaşırken tizleşir, geçince pesleşir.")]
+        [Range(0f, 5f)] public float fallWhistleDoppler = 2.5f;
+        [Tooltip("Meteor kiwilerin ıslık çalma olasılığı (çok sık düşüyorlar) ve iki ıslık arasındaki en kısa süre (sn).")]
+        [Range(0f, 1f)] public float fallWhistleMeteorChance = 0.5f;
+        public float fallWhistleMinGap = 1.5f;
+
         [Tooltip("Uçuş seti bu kadar tur çaldıktan sonra öbür uçuş setine geçilir (0: geçilmez).")]
         public int musicSwapAfterLoops = 2;
         [Tooltip("Set değişirken eskisinin sönme süresi (sn) ve katmanların açılıp kapanma süresi (sn).")]

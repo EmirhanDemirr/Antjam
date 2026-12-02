@@ -281,3 +281,25 @@ yeniden kurulma 22 m/s. Uçuş dengesi değişirse `FlightAudioSettings`'ten aya
 Henüz kulakla ayarlanmadı; seviyeler ölçümle dengelendi. Klavyeyle gerçek bir oynanışta denenmedi.
 Falcon strike, boost (rüzgâr halkası) ve combo artık oyunda: `docs/MOVES.md`.
 Projede henüz ses dosyası yok: müziğin tamamı ve istenirse seslerin kayıt sürümleri bekleniyor.
+
+## Düşen kiwilerin ıslığı: "viuuu" (2 Ara 2026)
+
+Fatih'in iki kaydı (`kiwi_say_viuuuu1/2.wav`) projeye `Audio/SFX/kiwi_viu_01/02.wav` olarak kopyalandı (sondaki 0,4 sn
+sessizlik kesildi, 1,62 sn; asıllar değişmedi). Olay: `kiwi_viu`. Acı sesi değil (o `kiwi_hurt`, inişte); hızla inen küçük
+bir şeyin sesi.
+
+- **Kim çalar:** koloninin düşen kiwileri (`KiwiNPC.State.Falling`) ve yanan meteor kiwiler (`MeteorKiwi`). Onların koduna
+  dokunulmadı: `FallWhistles` (`GameVoices` ile birlikte kendiliğinden başlar) sahneyi izler.
+- **Ne zaman:** kiwi dinleyene en yakın geçeceği andan (koloni kiwisinde: inişinden) yaklaşık 0,9 sn önce, o an 70 m içinde
+  olacaksa. Her düşüşte en çok bir kez; iki ıslık arasında en az 1,5 sn; aynı anda en çok 3 ses. Meteorlar 4-8 sn'de bir
+  düştüğü için yalnızca yarısı çalar. Giriş düşüşünde de açıktır.
+- **Doppler:** ses kiwiyi takip eder; perdesi ikisinin yaklaşma hızına göre, gerçeğin 2,5 katı abartıyla kayar. Unity'nin
+  kendi doppler'ı kullanılmıyor (kamera kesmelerinde perde zıplamasın diye), `FallWhistles` kendisi hesaplar.
+- **İniş:** inen kiwinin ıslığı 0,12 sn'de kesilir, iniş sesi devralır.
+- **Ayarlar** (`FlightAudioSettings` > "Düşen kiwilerin ıslığı"): `fallWhistle`, `fallWhistleVolume` (0,65), `fallWhistleRange`,
+  `fallWhistleLead`, `fallWhistleDoppler` (0 = perde kaymaz), `fallWhistleMeteorChance` (0,5), `fallWhistleMinGap`.
+
+**Ölçüm (Play modu, `Main`):** yerde 25 sn'de 4 ıslık, perde 1,13-1,19'dan 1,00'a iner (meteor yere yakın söner, geri
+uzaklaşmaz). 110 m'de süzülürken yanından geçen meteor: 1,27'den 0,85'e. Düşürülen üç koloni kiwisinde ıslık inişten 1,0 sn
+önce başladı, inişten 0,4 sn sonra ses yoktu. Islık anında çıkış tepesi -7 ile -18 dB arası. Kulakla dinlenmedi; sıklık ve
+seviye tahmin, fazla gelirse `fallWhistleMeteorChance` ve `fallWhistleVolume` düşürülür.

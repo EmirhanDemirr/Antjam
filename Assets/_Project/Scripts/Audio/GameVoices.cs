@@ -15,6 +15,7 @@ namespace Antjam.Audio
     ///                 lines, the trader, the menu kiwi now and then, the player's own joy after a good move;
     ///   - kiwi_hurt : a kiwi landing hard, two kiwis bumping in the air (the player's own hurts: KiwiAudioBridge);
     ///   - kiwi_nam  : the player gathering wood, scrap and reeds; a kiwi pecking nearby;
+    ///   - kiwi_viu  : a kiwi falling past (FallWhistles, started from here);
     ///   - ui_click  : every on-screen button of the game (menu, settings, pause, trade, workbench).
     /// </summary>
     [DefaultExecutionOrder(950)]
@@ -49,6 +50,7 @@ namespace Antjam.Audio
             var go = new GameObject("[Audio] GameVoices");
             DontDestroyOnLoad(go);
             Instance = go.AddComponent<GameVoices>();
+            go.AddComponent<FallWhistles>();   // the whistle of the kiwis that fall past
         }
 
         void Awake() { _menuScene = FlightAudioSettings.Get().menuScene; }

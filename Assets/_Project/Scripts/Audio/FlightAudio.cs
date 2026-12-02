@@ -53,6 +53,8 @@ namespace Antjam.Audio
         public const string KiwiTalk = "kiwi_talk";
         /// <summary>Nam nam: the beak at work, gathering wood, scrap and reeds; kiwis pecking.</summary>
         public const string KiwiNam = "kiwi_nam";
+        /// <summary>"Viuuu": a kiwi falling past (played by FallWhistles, which bends its pitch as it goes by).</summary>
+        public const string KiwiViu = "kiwi_viu";
     }
 
     /// <summary>
