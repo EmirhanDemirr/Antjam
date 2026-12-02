@@ -10,29 +10,31 @@ namespace Antjam.Survival
     {
         public static CraftsmanKiwi Current { get; private set; }
 
-        static readonly string[] Greetings =
+        // (Emir) Kısa, hafif mağara adamı ama tatlı; her sözün üstünde emojileri
+        static readonly (string text, string[] emo)[] Greetings =
         {
-            "Odun getir, metal getir, sana kanat yapayım!",
-            "Bu kanatla uçarsan ben de şaşırırım. Ama deneyelim!",
-            "Kumaş hafiftir, metal sağlam. Sen hangisisin?",
-            "Uzun ince kanat süzülür evlat. Ama dar yerde dikkat.",
-            "Geçen hafta biri tamamen metalden yaptı. Göle çakıldı.",
-            "Ustalık sabır ister. Ve odun. Çok odun.",
+            ("Malzeme getir. Usta kanat yapar.", new[] { "wing", "sparkle" }),
+            ("Kumaş hafif. Metal güçlü. Sen seç.", new[] { "fabric", "metal" }),
+            ("Uzun kanat iyi süzülür, evlat.", new[] { "wing", "wind" }),
+            ("Odun iyi. Çok odun daha iyi.", new[] { "wood", "laugh" }),
+            ("Biri hep metal yaptı. Göle düştü. Plop.", new[] { "metal", "drop" }),
         };
-        static readonly string[] NotEnough =
+        static readonly (string text, string[] emo)[] NotEnough =
         {
-            "Malzeme yetmiyor! Ağaç kes, hurda topla, sazdan lif çek.",
-            "Havadan kanat yapamam. Şey... havayla uçmak için yani.",
-            "Diğer kiwilerle takas etmeyi dene, onlarda bolca var.",
+            ("Malzeme az. Git topla!", new[] { "sad" }),
+            ("Odun yok, kanat yok.", new[] { "wood", "sad" }),
+            ("Kiwilerle takas et. Onlarda çok var.", new[] { "smile", "heart" }),
         };
-        static readonly string[] Built =
+        static readonly (string text, string[] emo)[] Built =
         {
-            "Bitti! Şimdi koş ve havalan!",
-            "Ustalık eseri. Kırarsan getir, onarırız.",
-            "Yükselen akımları bul. Beyaz partiküller, unutma!",
+            ("Kanat hazır! Koş, uç!", new[] { "party" }),
+            ("Kırarsan getir. Usta onarır.", new[] { "wing", "heart" }),
+            ("Beyaz rüzgâr bul. Yukarı uç!", new[] { "wind", "sparkle" }),
         };
-
         public string Line { get; private set; }
+        /// <summary>(Emir) Sözün üstünde gösterilecek emojiler ve sözün başladığı an.</summary>
+        public string[] LineEmojis { get; private set; }
+        public float LineTime { get; private set; }
 
         Transform hammer, body;
         Transform player;
@@ -84,14 +86,18 @@ namespace Antjam.Survival
         {
             var pc = FindAnyObjectByType<Flight.KiwiController>();
             if (pc != null) player = pc.transform;
-            Line = Pick(Greetings);
+            Say(Greetings);
         }
 
-        public void SayGreeting() { Line = Pick(Greetings); Current = this; }
-        public void SayNotEnough() { Line = Pick(NotEnough); }
-        public void SayBuilt() { Line = Pick(Built); }
+        public void SayGreeting() { Say(Greetings); Current = this; }
+        public void SayNotEnough() { Say(NotEnough); }
+        public void SayBuilt() { Say(Built); }
 
-        static string Pick(string[] a) => a[Random.Range(0, a.Length)];
+        void Say((string text, string[] emo)[] a)
+        {
+            var l = a[Random.Range(0, a.Length)];
+            Line = l.text; LineEmojis = l.emo; LineTime = Time.unscaledTime;
+        }
 
         void Update()
         {

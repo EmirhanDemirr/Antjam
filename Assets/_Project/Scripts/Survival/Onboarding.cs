@@ -28,13 +28,15 @@ namespace Antjam.Survival
         float nextFind;
         bool welcomed;
         float groundTime;
-        bool hasCraftsman;
+        bool hasCraftsman, lockedForTalk;
 
         /// <summary>(Emir) Usta'nın hediye kanadı henüz verilmedi: tezgâhta tasarım ekranı açılmasın.</summary>
         public static bool GiftPending { get; private set; }
+        /// <summary>(Emir) Hediye kanat takılıyken (kopana kadar) tezgâh açılmaz.</summary>
+        public static bool BenchLocked { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { GiftPending = false; }
+        static void ResetStatics() { GiftPending = false; BenchLocked = false; }
 
         void OnEnable() { Moves.MovesTutorial.BasicsFinished += OnBasicsFinished; }
         void OnDisable() { Moves.MovesTutorial.BasicsFinished -= OnBasicsFinished; }
@@ -69,6 +71,7 @@ namespace Antjam.Survival
             }
             // (Emir) Hediye bekleniyor: tezgâhta E tasarım ekranını açmasın (Usta yoksa beklemeye gerek yok)
             GiftPending = !gifted && hasCraftsman && kiwi != null && kiwi.Design == null;
+            BenchLocked = giftDesign != null && kiwi != null && kiwi.Design == giftDesign;
             // (Emir) Takas/duraklatma sırasında Usta'nın konuşması beklesin, satırlar kaçmasın
             if (game != null && game.CurrentState != GameManager.State.Play && giftLine >= 0) giftLineStart += Time.deltaTime;
             if (game == null || kiwi == null || game.CurrentState != GameManager.State.Play) return;
@@ -78,31 +81,39 @@ namespace Antjam.Survival
             CraftsmanGift();
             Milestones();
             UpdateTour();
+            // (Emir) Usta'nın ilk konuşması bitene kadar kiwi durur, kalkamaz
+            bool lockTalk = giftLine >= 0 && talk == GiftTalk;
+            if (lockTalk != lockedForTalk) { kiwi.InputEnabled = !lockTalk; lockedForTalk = lockTalk; }
+            // (Emir) ana kanat takıldı: eğitimin devamı ilk kalkışta başlar
+            if (Moves.MovesTutorial.WaitForMainWing && kiwi.Design != null && kiwi.Design != giftDesign) Moves.MovesTutorial.WaitForMainWing = false;
             UpdateGoal();
         }
 
         // ------------------------------------------------------------ Usta Kiwi: hediye kanat + kısa anlatım
         static readonly (string text, string[] emote)[] GiftTalk =
         {
-            ("Hoş geldin evlat! Girdap seni de mi savurdu? Burası kiwi çukuru.", new[] { "wave" }),
-            ("Buradan tek çıkış var: uçmak. Al, ilk kanadın benden hediye!", new[] { "wing", "sparkle" }),
-            ("Shift ile koş, hızlanınca Space'e bas: havalanırsın. Havada Space ile çırp.", new[] { "wind" }),
-            ("Beyaz yükselen akımlara gir, seni yukarı taşır. Daire çizerek yüksel!", new[] { "sparkle" }),
-            ("Yalnız bu kanat eski, çok dayanmaz. Kırılırsa malzeme getir, yenisini birlikte yaparız.", new[] { "wing", "heart" }),
-            ("Haydi, önce bir dene bakalım!", new[] { "laugh" }),
+            ("Kiwi çukuruna hoş geldin!", new[] { "wave" }),
+            ("Çıkmak için uç. Al, hediye kanat!", new[] { "wing", "sparkle" }),
         };
 
         // (Emir) Hediye kanat temel eğitimden sonra dağılır; Usta malzemelerin işini anlatır, oyuncu kendi kanadını yapar
         static readonly (string text, string[] emote)[] MaterialTalk =
         {
-            ("Eyvah, hediye kanat dayanmadı! Kendi kanadını yapma zamanı.", new[] { "sad", "wing" }),
-            ("ODUN: dengeli ve sağlam. Her işe yarar, ilk kanat için en güvenlisi.", new[] { "wing" }),
-            ("METAL: çok hızlı ivmelenir, kayaları kırar, az sersemletir... ama ağırdır, enerjini çabuk bitirir.", new[] { "wind" }),
-            ("KUMAŞ: hafiftir, uzun süzülür, enerjin çabuk dolar... ama kayaya çarparsan uzun sersemlersin.", new[] { "sparkle" }),
-            ("Yakındaki bir ağacı, bir hurdayı ve bir sazı işaretledim: git topla (sol tık: gagala), sonra tezgâhta karışımını sen seç!", new[] { "laugh" }),
+            ("Eyvah! Kanat kırık. Sen yeni kanat yap!", new[] { "sad", "wing" }),
+            ("Odun sağlam. Metal hızlı ama ağır. Kumaş hafif. İşaretlileri topla!", new[] { "wood", "metal", "fabric" }),
         };
 
-        const float GiftLineTime = 4.2f;
+        const float GiftLineTime = 3.2f;
+        // (Emir) Kısa satır kısa durur, uzun satır okunacak kadar
+        float LineTime => giftLine >= 0 && giftLine < talk.Length ? Mathf.Max(GiftLineTime, talk[giftLine].text.Length * 0.06f) : GiftLineTime;
+        static string[] HeadEmotes(string[] ids)
+        {
+            // kafadaki baloncukta malzeme ikonu yok: onların yerine ünlem
+            var list = new System.Collections.Generic.List<string>();
+            foreach (var id in ids) if (id != "wood" && id != "metal" && id != "fabric") list.Add(id);
+            if (list.Count == 0) list.Add("exclaim");
+            return list.ToArray();
+        }
         bool gifted;
         int giftLine = -1; float giftLineStart;
         (string text, string[] emote)[] talk = GiftTalk;
@@ -114,8 +125,8 @@ namespace Antjam.Survival
         {
             if (giftLine >= 0)
             {
-                bool skip = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-                if (skip || Time.time - giftLineStart > GiftLineTime) NextGiftLine();
+                bool skip = talk != GiftTalk && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)); // (Emir) ilk konuşma geçilemez
+                if (skip || Time.time - giftLineStart > LineTime) NextGiftLine();
                 return;
             }
             if (gifted || kiwi.Design != null || kiwi.CurrentMode != KiwiController.Mode.Ground) return;
@@ -143,7 +154,7 @@ namespace Antjam.Survival
             var line = talk[giftLine];
             if (giver != null)
             {
-                EmoteSystem.Instance?.ShowFor(giver.transform, 1.25f, GiftLineTime - 0.4f, line.emote);
+                EmoteSystem.Instance?.ShowFor(giver.transform, 1.25f, LineTime - 0.4f, HeadEmotes(line.emote));
                 Audio.FlightAudio.Talk(giver.transform.position, 0.8f, 0.1f);
             }
             if (talk == GiftTalk && giftLine == 0 && kiwi.Design == null)
@@ -161,6 +172,7 @@ namespace Antjam.Survival
         {
             if (giftBroken || kiwi == null || giftDesign == null || kiwi.Design != giftDesign) return;
             giftBroken = true;
+            Moves.MovesTutorial.WaitForMainWing = true; // eğitimin devamı ana kanat yapılınca
             StartCoroutine(BreakGift());
         }
 
@@ -270,7 +282,7 @@ namespace Antjam.Survival
         {
             if (giftLine < 0 || giftLine >= talk.Length) return;
             float age = Time.time - giftLineStart;
-            float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((GiftLineTime - age) / 0.25f + (giftLine < talk.Length - 1 ? 1f : 0f));
+            float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((LineTime - age) / 0.25f + (giftLine < talk.Length - 1 ? 1f : 0f));
             var old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, a);
             var r = new Rect(UIKit.RefW * 0.5f - 520f, UIKit.RefH - 190f, 1040f, 112f);
@@ -296,7 +308,9 @@ namespace Antjam.Survival
             // ilerleme noktaları + ipucu
             for (int i = 0; i < talk.Length; i++)
                 UIKit.Circle(new Vector2(r.xMax - 150f + i * 14f, r.yMax - 16f), 4f, i <= giftLine ? Color.white : new Color(1f, 1f, 1f, 0.25f));
-            UIKit.Print(new Rect(r.xMax - 330f, r.yMax - 28f, 160f, 24f), "Enter: geç", stTalkHint, new Color(1f, 1f, 1f, 0.5f), false);
+            if (talk != GiftTalk) UIKit.Print(new Rect(r.xMax - 330f, r.yMax - 28f, 160f, 24f), "Enter: geç", stTalkHint, new Color(1f, 1f, 1f, 0.5f), false);
+            // (Emir) satırla ilgili emojiler kutunun üstünde
+            EmojiStrip.Draw(new Rect(r.x + 112f, r.y - 78f, Mathf.Min(r.width - 300f, talk[giftLine].emote.Length * 180f), 62f), talk[giftLine].emote, 50f, age);
             GUI.color = old;
         }
         GUIStyle stTalkName, stTalk, stTalkHint;
@@ -402,7 +416,7 @@ namespace Antjam.Survival
             else if (!hasWings && !gifted)
             { s = 1; t = "Usta Kiwi'ye git — ilk kanadın hediye!"; tgt = NearestBench(); sb = "tezgâhta E"; }
             else if (giftLine >= 0)
-            { s = 2; t = "Usta Kiwi'yi dinle"; sb = "Enter: geç"; }
+            { s = 2; t = "Usta Kiwi'yi dinle"; sb = talk == GiftTalk ? null : "Enter: geç"; }
             else if (!hasWings && tourActive)
             {
                 // (Emir) İşaretli kaynaklar: hangisi toplandı
