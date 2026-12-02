@@ -97,3 +97,10 @@ Merge ederken bu dosyalarda çakışma olabilir.
 
 **Takıma not:** Değişen ortak dosyalar: `FlightAssist.cs`, `KiwiController.cs`, `RockObstacle.cs`, `WingDesign.cs`, `WingDesignerUI.cs`,
 `WingRig.cs`, `WingMeshBuilder.cs`, `Harvestable.cs`, `Inventory.cs`, `KiwiColony.cs`, `KiwiNPC.cs`, `GameManager.cs`.
+
+## Menü dalışı ve yardım metinleri (Emir, `dev/emir`)
+
+- Ana menüde "Oyna" sonrası dalış: yoldaki ağaçlar gizlenir, kamera zeminin içine girmez, kiwi zemine ya da çukurun ağzına
+  yaklaşınca erken kararır (`MainMenu.cs`, `MenuSlopeBackground.HeightAboveGround / HideTreesNear`).
+- F1 kontroller ve "Nasıl Oynanır": gagalama, fare/klavye modu (W/Q itki, S/sağ tık süzül, sol tık hedef, F2) eklendi.
+- Gagalama suda da çalışır (sazlar kıyıda).
