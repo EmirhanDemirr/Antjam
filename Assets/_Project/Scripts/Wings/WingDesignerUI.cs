@@ -106,6 +106,7 @@ namespace Antjam.Wings
             if (dirty) { RasterizeCanvas(); dirty = false; }
             GUI.DrawTexture(CanvasRect, canvasTex);
             DrawOutline();
+            DrawInsertPreview();
 
             if (tool == Tool.Paint) DrawPaintTools(new Rect(70, 766, 900, 100));
             else if (tool == Tool.Text) DrawTextTools(new Rect(70, 766, 900, 100));
@@ -434,20 +435,40 @@ namespace Antjam.Wings
             Mathf.Clamp(w.x, 0.05f, WingDesign.MaxSpan), Mathf.Clamp(w.y, -WingDesign.MaxChord, WingDesign.MaxChord));
 
         /// <summary>Fareye en yakın kanat kenarı (gövdedeki kapanış kenarı hariç): points'e eklenecek sıra, yoksa -1.</summary>
-        int EdgeAt(Vector2 mouse, float maxDist)
+        int EdgeAt(Vector2 mouse, float maxDist) => EdgeAt(mouse, maxDist, out _);
+
+        int EdgeAt(Vector2 mouse, float maxDist, out Vector2 onEdge)
         {
             var poly = design.GetPolygon(); // [kök ön, noktalar..., kök arka]
             int best = -1;
             float bestD = maxDist;
+            onEdge = mouse;
             for (int i = 0; i < poly.Length - 1; i++)
             {
                 Vector2 a = WorldToCanvas(poly[i]), b = WorldToCanvas(poly[i + 1]);
                 Vector2 ab = b - a;
                 float t = Mathf.Clamp01(Vector2.Dot(mouse - a, ab) / Mathf.Max(0.0001f, ab.sqrMagnitude));
-                float d = Vector2.Distance(mouse, a + ab * t);
-                if (d < bestD) { bestD = d; best = i; } // poly[i]..poly[i+1] arası = points[i] konumuna ekle
+                Vector2 p = a + ab * t;
+                float d = Vector2.Distance(mouse, p);
+                if (d < bestD) { bestD = d; best = i; onEdge = p; } // poly[i]..poly[i+1] arası = points[i] konumuna ekle
             }
             return best;
+        }
+
+        /// <summary>(Emir) Fare bir kenarın üstündeyken eklenecek noktanın önizlemesi.</summary>
+        void DrawInsertPreview()
+        {
+            if (tool != Tool.Shape || dragIndex >= 0 || design.points.Length >= MaxPoints) return;
+            Vector2 mouse = Event.current.mousePosition;
+            if (!CanvasRect.Contains(mouse)) return;
+            // Var olan bir noktanın üstündeyse ekleme değil sürükleme olur: önizleme yok
+            foreach (var pt in design.points)
+                if (Vector2.Distance(WorldToCanvas(pt), mouse) < 26f) return;
+            if (EdgeAt(mouse, 14f, out Vector2 p) < 0) return;
+            float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 6f);
+            const float s = 12f;
+            UIKit.Rect(new Rect(p.x - s * 0.5f - 2, p.y - s * 0.5f - 2, s + 4, s + 4), new Color(0f, 0f, 0f, 0.7f * pulse));
+            UIKit.Rect(new Rect(p.x - s * 0.5f, p.y - s * 0.5f, s, s), new Color(1f, 1f, 1f, 0.6f * pulse + 0.2f));
         }
 
         void HandleCanvasInput()
@@ -466,10 +487,10 @@ namespace Antjam.Wings
                 // (Emir) Noktaya değil de iki nokta arasındaki kenara tıklandıysa oraya yeni nokta ekle ve hemen sürükle
                 if (dragIndex < 0 && design.points.Length < MaxPoints)
                 {
-                    int edge = EdgeAt(e.mousePosition, 14f);
+                    int edge = EdgeAt(e.mousePosition, 14f, out Vector2 onEdge);
                     if (edge >= 0)
                     {
-                        Vector2 w = ClampToCanvasWorld(CanvasToWorld(e.mousePosition));
+                        Vector2 w = ClampToCanvasWorld(CanvasToWorld(onEdge)); // önizlemedeki noktanın tam yeri
                         var list = new System.Collections.Generic.List<Vector2>(design.points);
                         list.Insert(edge, w);
                         design.points = list.ToArray();
