@@ -390,8 +390,11 @@ namespace Antjam.Wings
         static void CostRow(ref float y, float x, float w, string name, int need, int have)
         {
             bool ok = have >= need;
+            // (Emir) Yetmeyen malzeme belirgin kırmızı: satırın arkası da hafif kızarır
+            var red = new Color(1f, 0.25f, 0.22f);
+            if (!ok) UIKit.Rect(new Rect(x - 6, y, w + 12, 28), new Color(0.85f, 0.1f, 0.08f, 0.22f));
             var st = new GUIStyle(UIKit.Small);
-            st.normal.textColor = ok ? UIKit.Text : UIKit.Warning;
+            st.normal.textColor = ok ? UIKit.Text : red;
             GUI.Label(new Rect(x, y, w, 30), name, st);
             var right = new GUIStyle(st) { alignment = TextAnchor.UpperRight, fontStyle = ok ? FontStyle.Normal : FontStyle.Bold };
             GUI.Label(new Rect(x, y, w, 30), need == 0 ? "—" : $"{need} / {have}{(ok ? "" : "  !")}", right);

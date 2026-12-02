@@ -28,6 +28,13 @@ namespace Antjam.Moves
         public bool Running { get; private set; }
 
         const int Steps = 9;
+        // (Emir) İki bölüm: temel adımlar (nişan, çırp, süzül) ilk kanatla; sonra hediye kanat dağılır (Survival.Onboarding).
+        // Dalış bölümü (kapat-dal, burst, fırla, strike, halka) yeni kanatla belli yüksekliğe çıkınca kendiliğinden başlar.
+        const int BasicsLast = 3, DiveFirst = 5;
+        /// <summary>Temel adımlar bitti (ya da Tab ile geçildi) bu oturumda.</summary>
+        public static bool BasicsDone;
+        /// <summary>Temel adımlar bitince bir kez.</summary>
+        public static event System.Action BasicsFinished;
 
         KiwiMovesSettings _settings;
         KiwiMoves _moves;
@@ -38,7 +45,7 @@ namespace Antjam.Moves
         bool _popped;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Instance = null; SeenThisSession = false; }
+        static void ResetStatics() { Instance = null; SeenThisSession = false; BasicsDone = false; BasicsFinished = null; }
 
         void Awake()
         {
@@ -104,6 +111,16 @@ namespace Antjam.Moves
             Text = null;
         }
 
+        void EndBasics()
+        {
+            if (_slowUntil >= 0f && Time.timeScale > 0.1f) Time.timeScale = 1f;
+            _slowUntil = -1f;
+            Running = false;
+            Text = null;
+            BasicsDone = true;
+            BasicsFinished?.Invoke();
+        }
+
         void Update()
         {
             if (!_settings.tutorialEnabled || SeenThisSession || _moves == null) { Text = null; return; }
@@ -113,10 +130,12 @@ namespace Antjam.Moves
             if (!Running)
             {
                 if (!flying) { Text = null; return; }
-                Running = true;
-                Begin(1);
+                if (!BasicsDone) { Running = true; Begin(1); }
+                // (Emir) dalış bölümü: yeterince yükselince alttaki kutuda kendiliğinden
+                else if (_kiwi.transform.position.y - FloorY() >= _settings.tutorialDiveHeight) { Running = true; Begin(DiveFirst); }
+                else { Text = null; return; }
             }
-            if (Input.GetKeyDown(KeyCode.Tab)) { Finish(); return; }
+            if (Input.GetKeyDown(KeyCode.Tab)) { if (!BasicsDone) EndBasics(); else Finish(); return; }
             if (!playing)
             {
                 // paused, at the table: wait, and give the clock back
@@ -201,7 +220,7 @@ namespace Antjam.Moves
                     if (director != null && director.Moments != null)
                         director.Moments.Trigger(Moment.ComboNote, 0.8f, 0f, FlightAudioSettings.Get().RockHz(Step + 1) * 2f);
                 }
-                if (Step >= Steps) Finish(); else Begin(Step + 1);
+                if (Step >= Steps) Finish(); else if (Step == BasicsLast && !BasicsDone) EndBasics(); else Begin(Step + 1);
             }
         }
     }

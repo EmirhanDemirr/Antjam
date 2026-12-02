@@ -105,3 +105,17 @@ Merge ederken bu dosyalarda çakışma olabilir.
 - F1 kontroller ve "Nasıl Oynanır": gagalama, fare/klavye modu (W/Q itki, S/sağ tık süzül, sol tık hedef, F2) eklendi.
 - Gagalama suda da çalışır (sazlar kıyıda).
 - Kanat tasarımı (Şekil): kenara tıkla → yeni nokta (3–16 nokta), sağ tık → noktayı sil; SIFIRLA tezgâh açıldığındaki kanada döner.
+
+## İlk kanat ve eğitim akışı (Emir, `dev/emir`)
+
+- Tezgâhta ilk E: Usta'nın hediye kanadı panel açılmadan takılır (`Onboarding.GiftPending`, `GameManager` tezgâh istemi).
+- Uçuş eğitimi ikiye bölündü (`MovesTutorial`): temel adımlar (nişan, çırp, süzül) hediye kanatla; bitince
+  `MovesTutorial.BasicsFinished`. Dalış bölümü (kapat-dal, burst, fırla, strike, halka) yeni kanatla
+  `tutorialDiveHeight` yüksekliğine çıkınca kendiliğinden başlar.
+- Temel eğitimden `Onboarding.freeFlightSeconds` (5 sn) sonra hediye kanat havada dağılır; inince Usta malzemelerin işini
+  anlatır, yakındaki birer ağaç/hurda/saz işaretlenir (ODUN/METAL/KUMAŞ), toplanınca gerçek tasarım için tezgâha yönlendirilir.
+- Usta'nın konuşma kutusu ekranın altına indi (takas istemiyle çakışmasın), takas/duraklatma sırasında bekler.
+- Kanat tasarımında yetmeyen malzeme satırı kırmızı.
+- Çukurdaki süzülen kaya sayısı 26 → 32 (`FloatingRocks.count`).
+
+**Takıma not:** Değişen ortak dosyalar: `Onboarding.cs`, `MovesTutorial.cs`, `GameManager.cs`, `WingDesignerUI.cs`, `FloatingRocks.cs`.
