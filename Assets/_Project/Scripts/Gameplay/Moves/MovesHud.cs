@@ -47,6 +47,9 @@ namespace Antjam.Moves
 
         void OnComboLost() { _popup = null; }
 
+        float _hintFlown;
+        bool _hintMouse = true;
+
         void OnGUI()
         {
             // on top of the game's own HUD, its fade to black included (the order is decided before the repaint,
@@ -175,10 +178,15 @@ namespace Antjam.Moves
                     Vector3 v = kiwi.Velocity;
                     if (v.sqrMagnitude > 9f) Mark(camera, origin + v.normalized * 60f, scale, 4f, new Color(0.55f, 1f, 0.9f, 0.9f), false);
                 }
-                if (aim.Available)
+                // the key hints: there for the first stretch of flying, then gone (F1 lists everything);
+                // switching between mouse and keyboard flying brings them back
+                if (_hintMouse != MouseAim.Enabled) { _hintMouse = MouseAim.Enabled; _hintFlown = 0f; }
+                _hintFlown += Time.unscaledDeltaTime;
+                float hint = _settings.hintSeconds <= 0f ? 1f : 1f - Mathf.InverseLerp(_settings.hintSeconds - 2f, _settings.hintSeconds, _hintFlown);
+                if (aim.Available && hint > 0.01f)
                 {
                     _small.alignment = TextAnchor.MiddleRight;
-                    Shadowed(new Rect(W - 760f, H - 132f, 740f, 30f), MouseAim.Enabled ? "W: çırp   S: fren / süzül   Sol tık: hedef   F2: klavye modu" : "Q: çırp   Sağ tık: fren   Sol tık: hedef   F2: fare modu", _small, new Color(1f, 1f, 1f, 0.55f));
+                    Shadowed(new Rect(W - 760f, H - 132f, 740f, 30f), MouseAim.Enabled ? "W: çırp   S: fren / süzül   Sol tık: hedef   F2: klavye modu" : "Q: çırp   Sağ tık: fren   Sol tık: hedef   F2: fare modu", _small, new Color(1f, 1f, 1f, 0.55f * hint));
                 }
             }
 
@@ -187,9 +195,11 @@ namespace Antjam.Moves
             if (ghost != null && ghost.RivalTransform != null && kiwi != null)
             {
                 var camera = Camera.main;
+                bool rivalSeen = false;
                 if (camera != null)
                 {
                     Vector3 screen = camera.WorldToScreenPoint(ghost.RivalTransform.position + Vector3.up * 0.9f);
+                    rivalSeen = screen.z > 0f && screen.x > 0f && screen.x < Screen.width && screen.y > 0f && screen.y < Screen.height;
                     if (screen.z > 0f)
                     {
                         float x = screen.x / scale, y = (Screen.height - screen.y) / scale;
@@ -201,7 +211,8 @@ namespace Antjam.Moves
                         Shadowed(tag, GhostRival.Label + (distance > 25f ? "  " + distance.ToString("0") + " m" : ""), _small, Color.white);
                     }
                 }
-                if (flying)
+                // where the rival is, in words: only while its tag is not on the screen to say it
+                if (flying && !(rivalSeen && _settings.rivalTextOnlyOffscreen))
                 {
                     float lead = ghost.HeightLead;
                     _small.alignment = TextAnchor.MiddleRight;
@@ -218,7 +229,7 @@ namespace Antjam.Moves
                 _big.fontSize = 44;
                 Shadowed(new Rect(W - 400f, 36f, 350f, 60f), score.Score.ToString("N0"), _big, Color.white);
                 _small.alignment = TextAnchor.MiddleRight;
-                Shadowed(new Rect(W - 400f, 92f, 350f, 30f), "SKOR" + (score.Best > 0 ? "   en iyi " + score.Best.ToString("N0") : ""), _small, new Color(1f, 1f, 1f, 0.6f));
+                Shadowed(new Rect(W - 400f, 92f, 350f, 30f), "SKOR" + (score.Best > 0 && _settings.showBestWhileFlying ? "   en iyi " + score.Best.ToString("N0") : ""), _small, new Color(1f, 1f, 1f, 0.6f));
                 float gainAge = Time.unscaledTime - score.LastGainTime;
                 if (gainAge < 1.2f && score.LastGain > 0)
                 {

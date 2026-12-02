@@ -117,7 +117,8 @@ namespace Antjam.Moves
             {
                 _helpAt = 0f;
                 var hud = FindAnyObjectByType<GameHUD>();
-                if (hud != null) hud.ShowMessage("Fare: nişan al  ·  W: çırp, nişana doğru hızlan (enerji)  ·  S: fren / süzül  ·  Sol tık: hedef / PLAYER 1 kilitle\nShift: kanatları kapat, dal  ·  bırak: fırla  ·  Space: tek çırpış  ·  F2: klavye modu", 10f);
+                // one short line: the rest is in the tutorial steps and under F1
+                if (hud != null) hud.ShowMessage("Fare: nişan  ·  W: hızlan  ·  Shift: dal  ·  F1: tüm kontroller", 6f);
             }
 
             // the mouse moves the aim (same axes and sensitivity as the rig's free look)

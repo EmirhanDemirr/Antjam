@@ -173,9 +173,9 @@ namespace Antjam.Audio
         [Tooltip("Konuşan kiwinin üstünde isim etiketi (PLAYER 7) ve ses çubukları.")]
         public bool voiceTags = true;
         [Tooltip("Konuşan kiwinin etiketi bu uzaklığa kadar görünür (m). Yakındaki kiwilerin isimleri konuşmasalar da soluk görünür: şu uzaklığa kadar (0: yalnız konuşanlar).")]
-        public float voiceTagRange = 45f, voiceTagNearRange = 9f;
+        public float voiceTagRange = 45f, voiceTagNearRange = 0f;
         [Tooltip("Aynı anda en çok bu kadar etiket çizilir.")]
-        [Range(1, 24)] public int voiceTagMax = 10;
+        [Range(1, 24)] public int voiceTagMax = 6;
         [Tooltip("Kalabalıkta kiwiler birbirinin sözünü keser: biri konuşunca yanındakiler üstüne cevap verir.")]
         public bool voiceCrowd = true;
         [Tooltip("Yakında en az bu kadar kiwi varsa kalabalık sayılır.")]

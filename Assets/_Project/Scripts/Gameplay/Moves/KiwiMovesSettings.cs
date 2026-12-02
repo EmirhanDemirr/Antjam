@@ -174,6 +174,56 @@ namespace Antjam.Moves
         public float impactFxMinSpeed = 4f, impactFxFullSpeed = 28f;
         public bool hud = true;
 
+        [Header("Uçuş hissi (kamera gecikmesi, kanat dalgalanması, sinematik şerit, hızlanma sesi)")]
+        [Tooltip("Hepsinin ana anahtarı.")]
+        public bool flightFeel = true;
+        [Tooltip("Hızlanınca kamera bir an geride kalır, sonra yetişir; frende biraz yaklaşır.")]
+        public bool cameraLag = true;
+        [Tooltip("Kameranın hıza yetişme süresi (sn) ve kiwinin kameradan öne geçtiği her m/s için geride kaldığı mesafe (m).")]
+        public float cameraLagSeconds = 0.6f, cameraLagPerSpeed = 0.5f;
+        [Tooltip("Kameranın en çok geride kalabileceği ve frende öne gelebileceği mesafe (m).")]
+        public float cameraLagMaxBack = 3f, cameraLagMaxForward = 0.8f;
+        [Tooltip("Yana ve dikey gecikmenin oranı (0 = yalnızca ileri geri).")]
+        [Range(0f, 1f)] public float cameraLagSide = 0.3f;
+        [Tooltip("Sonic burst anında kameranın ek olarak geriye atıldığı mesafe (m).")]
+        public float cameraLagBurstKick = 0.8f;
+        [Tooltip("Kanat kapalı dalışta en büyük geride kalma mesafesinin oranı (hedef görünür kalsın).")]
+        [Range(0.2f, 1f)] public float cameraLagDiveFactor = 0.65f;
+        [Tooltip("Kanatlar hızla birlikte titrer, hızlanırken geriye süpürülür.")]
+        public bool wingFlutter = true;
+        [Tooltip("En yüksek hızda titreme genliği ve güçlü hızlanmada geriye süpürülme açısı (derece).")]
+        public float wingFlutterDegrees = 4.5f, wingSweepDegrees = 8f;
+        [Tooltip("Hızlanırken ve yüksek hızda ekranın üstü ve altı siyah şeritle hafifçe kısılır.")]
+        public bool letterbox = true;
+        [Tooltip("Şeritlerin tam kapandığında her birinin ekran yüksekliğine oranı.")]
+        [Range(0f, 0.15f)] public float letterboxHeight = 0.07f;
+        [Tooltip("Şeritlerin yalnızca yüksek hızda (36 m/s) ve itki sırasında kapanma oranı (1 = tam).")]
+        [Range(0f, 1f)] public float letterboxAtSpeed = 0.45f, letterboxAtThrust = 0.5f;
+        [Tooltip("Yerde kanatla koşarken, koşunun son kısmında şeritlerin kapanma oranı ve başladığı koşu hızı (0..1; 1 = tam hız).")]
+        [Range(0f, 1f)] public float letterboxAtRun = 0.8f, letterboxRunFrom = 0.6f;
+        [Tooltip("Hızlanırken ve koşarken görüş açısı kameranın kendi açısının üstüne biraz daha açılır.")]
+        public bool fovPush = true;
+        [Tooltip("En güçlü hızlanmada (havada) ve tam hızda koşarken eklenen görüş açısı (derece).")]
+        public float fovPushDegrees = 8f, fovRunDegrees = 6f;
+        [Tooltip("Hızlanma başladığında kısa bir hava hücumu sesi.")]
+        public bool surgeSound = true;
+        [Tooltip("Sesin seviyesi (rüzgâr halkası sesine göre) ve iki ses arasındaki en kısa süre (sn).")]
+        public float surgeSoundVolume = 0.35f, surgeSoundGap = 1.4f;
+        [Tooltip("Hızlanmanın sayıldığı ve en güçlü sayıldığı ivme (m/s²): ses, şerit ve kanat süpürülmesi bununla ölçülür.")]
+        public float surgeAccel = 5f, surgeFullAccel = 14f;
+        [Tooltip("İtki (W) sırasında hızlanma en az bu kadar güçlü sayılır (0..1): kanat süpürülmesi için.")]
+        [Range(0f, 1f)] public float thrustPush = 0.6f;
+
+        [Header("Ekran sadeliği")]
+        [Tooltip("Oyuncu havalanınca ya da uzaklaşınca Usta'nın karşılama konuşması kesilir.")]
+        public bool guideHushInAir = true;
+        [Tooltip("Sağ alttaki tuş ipucu satırı, uçuşun bu kadar saniyesinden sonra kaybolur (F1 her zaman tümünü gösterir). 0 = hep açık.")]
+        public float hintSeconds = 20f;
+        [Tooltip("PLAYER 1'in ne kadar yukarıda/aşağıda olduğu yazısı yalnızca rakip ekranda görünmüyorken çıkar.")]
+        public bool rivalTextOnlyOffscreen = true;
+        [Tooltip("Skorun altında 'en iyi' rekoru da yazsın (kapalıyken yalnızca koşu sonunda görünür).")]
+        public bool showBestWhileFlying = false;
+
         static KiwiMovesSettings s_instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
