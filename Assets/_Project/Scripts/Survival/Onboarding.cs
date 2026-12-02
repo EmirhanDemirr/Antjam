@@ -185,13 +185,7 @@ namespace Antjam.Survival
             EmoteSystem.Instance?.ShowFor(kiwi.transform, 1.15f, 3f, "sad", "wing");
             celebratedWings = false; // yeni kanat takılınca yine kutlansın
 
-            // Yere/suya inince Usta malzemeleri anlatır
-            while (kiwi.CurrentMode == KiwiController.Mode.Air || kiwi.CurrentMode == KiwiController.Mode.Scripted
-                   || game == null || game.CurrentState != GameManager.State.Play)
-                yield return null;
-            yield return new WaitForSeconds(0.8f);
-            while (game.CurrentState != GameManager.State.Play || giftLine >= 0) yield return null;
-
+            // (Emir) Düşmeye başlar başlamaz: Usta'nın eski konuşması (sürüyorsa) kesilir, "Eyvah..." hemen başlar
             giver = null; float bd = float.MaxValue;
             foreach (var c in FindObjectsByType<CraftsmanKiwi>())
             {
@@ -203,7 +197,8 @@ namespace Antjam.Survival
             NextGiftLine();
 
             // Konuşma bitince yakındaki birer ağaç, hurda ve saz işaretlenir: oyuncu onları toplar
-            while (giftLine >= 0) yield return null;
+            // (yere/suya inmeden işaretleme yapma: en yakın kaynaklar indiği yere göre seçilsin)
+            while (giftLine >= 0 || kiwi.CurrentMode == KiwiController.Mode.Air || kiwi.CurrentMode == KiwiController.Mode.Scripted) yield return null;
             StartTour();
         }
 
