@@ -104,3 +104,4 @@ Merge ederken bu dosyalarda çakışma olabilir.
   yaklaşınca erken kararır (`MainMenu.cs`, `MenuSlopeBackground.HeightAboveGround / HideTreesNear`).
 - F1 kontroller ve "Nasıl Oynanır": gagalama, fare/klavye modu (W/Q itki, S/sağ tık süzül, sol tık hedef, F2) eklendi.
 - Gagalama suda da çalışır (sazlar kıyıda).
+- Kanat tasarımı (Şekil): kenara tıkla → yeni nokta (3–16 nokta), sağ tık → noktayı sil; SIFIRLA tezgâh açıldığındaki kanada döner.

@@ -20,6 +20,7 @@ namespace Antjam.Wings
         public bool IsOpen { get; private set; }
 
         WingDesign design;
+        WingDesign openedWith; // SIFIRLA bu hale döndürür (Emir)
         WingStats stats;
         bool valid;
         string invalidReason;
@@ -34,6 +35,7 @@ namespace Antjam.Wings
         public void Open(WingDesign start, Action<WingDesign> equip, Action cancel, Action<WingDesign> preview)
         {
             design = (start ?? WingDesign.Default()).Clone();
+            openedWith = design.Clone();
             onEquip = equip; onCancel = cancel; onPreview = preview;
             IsOpen = true;
             dirty = true;
@@ -94,7 +96,7 @@ namespace Antjam.Wings
 
             UIKit.PanelBox(new Rect(40, 40, 960, 1000));
             UIKit.Shadowed(new Rect(70, 55, 900, 60), "ÇALIŞMA TEZGÂHI — Kanadını çiz", UIKit.Title);
-            string hint = tool == Tool.Shape ? "Noktaları sürükle. Diğer kanat aynalanır. Sol = gövde, yukarı = ileri."
+            string hint = tool == Tool.Shape ? "Noktaları sürükle · kenara tıkla: yeni nokta · sağ tık: noktayı sil. Diğer kanat aynalanır."
                         : tool == Tool.Paint ? "Sol tık: boya · Sağ tık: sil. Diğer kanat aynalanır."
                         : "Yazını yaz, tuvalde tıklayarak yerini seç.";
             GUI.Label(new Rect(70, 108, 560, 40), hint, UIKit.Small);
@@ -113,10 +115,16 @@ namespace Antjam.Wings
                 float bx = 70, by = 770;
                 GUI.Label(new Rect(bx, by, 300, 34), "Şablonlar", UIKit.Label);
                 by += 38;
-                if (GUI.Button(new Rect(bx, by, 210, 50), "Dengeli", UIKit.Button)) Apply(WingDesign.Default());
-                if (GUI.Button(new Rect(bx + 225, by, 210, 50), "Süzülücü", UIKit.Button)) Apply(WingDesign.Glider());
-                if (GUI.Button(new Rect(bx + 450, by, 210, 50), "Geniş", UIKit.Button)) Apply(WingDesign.Broad());
-                if (GUI.Button(new Rect(bx + 675, by, 210, 50), "Zırhlı", UIKit.Button)) Apply(WingDesign.Armored());
+                if (GUI.Button(new Rect(bx, by, 168, 50), "Dengeli", UIKit.Button)) Apply(WingDesign.Default());
+                if (GUI.Button(new Rect(bx + 178, by, 168, 50), "Süzülücü", UIKit.Button)) Apply(WingDesign.Glider());
+                if (GUI.Button(new Rect(bx + 356, by, 168, 50), "Geniş", UIKit.Button)) Apply(WingDesign.Broad());
+                if (GUI.Button(new Rect(bx + 534, by, 168, 50), "Zırhlı", UIKit.Button)) Apply(WingDesign.Armored());
+                // (Emir) Sıfırla: tezgâh açıldığındaki kanada döner (şekil, malzeme, boya, yazı)
+                if (GUI.Button(new Rect(bx + 722, by, 168, 50), "SIFIRLA", UIKit.Button) && openedWith != null)
+                {
+                    design = openedWith.Clone();
+                    Recompute();
+                }
             }
 
             DrawMaterials(new Rect(70, 880, 900, 150));
@@ -420,6 +428,28 @@ namespace Antjam.Wings
                 YMin + (1f - (g.y - CanvasRect.y) / CanvasRect.height) * (YMax - YMin));
         }
 
+        const int MinPoints = 3, MaxPoints = 16;
+
+        static Vector2 ClampToCanvasWorld(Vector2 w) => new Vector2(
+            Mathf.Clamp(w.x, 0.05f, WingDesign.MaxSpan), Mathf.Clamp(w.y, -WingDesign.MaxChord, WingDesign.MaxChord));
+
+        /// <summary>Fareye en yakın kanat kenarı (gövdedeki kapanış kenarı hariç): points'e eklenecek sıra, yoksa -1.</summary>
+        int EdgeAt(Vector2 mouse, float maxDist)
+        {
+            var poly = design.GetPolygon(); // [kök ön, noktalar..., kök arka]
+            int best = -1;
+            float bestD = maxDist;
+            for (int i = 0; i < poly.Length - 1; i++)
+            {
+                Vector2 a = WorldToCanvas(poly[i]), b = WorldToCanvas(poly[i + 1]);
+                Vector2 ab = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(mouse - a, ab) / Mathf.Max(0.0001f, ab.sqrMagnitude));
+                float d = Vector2.Distance(mouse, a + ab * t);
+                if (d < bestD) { bestD = d; best = i; } // poly[i]..poly[i+1] arası = points[i] konumuna ekle
+            }
+            return best;
+        }
+
         void HandleCanvasInput()
         {
             Event e = Event.current;
@@ -433,7 +463,36 @@ namespace Antjam.Wings
                     float d = Vector2.Distance(WorldToCanvas(design.points[i]), e.mousePosition);
                     if (d < best) { best = d; dragIndex = i; }
                 }
+                // (Emir) Noktaya değil de iki nokta arasındaki kenara tıklandıysa oraya yeni nokta ekle ve hemen sürükle
+                if (dragIndex < 0 && design.points.Length < MaxPoints)
+                {
+                    int edge = EdgeAt(e.mousePosition, 14f);
+                    if (edge >= 0)
+                    {
+                        Vector2 w = ClampToCanvasWorld(CanvasToWorld(e.mousePosition));
+                        var list = new System.Collections.Generic.List<Vector2>(design.points);
+                        list.Insert(edge, w);
+                        design.points = list.ToArray();
+                        dragIndex = edge;
+                        Recompute();
+                    }
+                }
                 if (dragIndex >= 0) e.Use();
+            }
+            else if (e.type == EventType.MouseDown && e.button == 1)
+            {
+                // Sağ tık: noktayı sil (en az MinPoints kalır)
+                if (design.points.Length > MinPoints)
+                    for (int i = 0; i < design.points.Length; i++)
+                        if (Vector2.Distance(WorldToCanvas(design.points[i]), e.mousePosition) < 20f)
+                        {
+                            var list = new System.Collections.Generic.List<Vector2>(design.points);
+                            list.RemoveAt(i);
+                            design.points = list.ToArray();
+                            Recompute();
+                            e.Use();
+                            break;
+                        }
             }
             else if (e.type == EventType.MouseDrag && dragIndex >= 0)
             {
