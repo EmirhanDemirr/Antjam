@@ -53,7 +53,7 @@ namespace Antjam.Core
 
             // Kiwi çukuru: diğer kiwiler + tepeden düşenler
             var colony = KiwiColony.Create(player1VisualPrefab, FindAnyObjectByType<PitGenerator>());
-            colony.FirstMeet += () => hud.ShowSubtitle("Bir dakika... Buraya düşen tek kiwi ben değilim!", 4f);
+            colony.FirstMeet += () => hud.ShowEmojiLine(new[] { ("gitmem", "go"), ("gerek", "exclaim"), ("yukarı", "up"), ("kanatla", "wing") }, 3f);
             colony.Landed += (at, water, count, isPlayer) =>
             {
                 if (isPlayer)

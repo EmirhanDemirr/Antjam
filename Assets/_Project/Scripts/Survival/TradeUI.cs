@@ -295,29 +295,8 @@ namespace Antjam.Survival
             return icons[(int)r];
         }
 
-        static Texture2D cardboard;
-        /// <summary>Gri tonlu karton/kâğıt dokusu (lif çizgileri + benekler); renk çizimde verilir.</summary>
-        static Texture2D Cardboard()
-        {
-            if (cardboard != null) return cardboard;
-            const int W = 256, H = 128;
-            cardboard = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
-            var px = new Color[W * H];
-            var rng = new System.Random(7);
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    float blot = Mathf.PerlinNoise(x * 0.035f, y * 0.06f) - 0.5f;
-                    float fiber = Mathf.PerlinNoise(x * 0.9f + 31f, y * 0.07f) - 0.5f;   // yatay lifler
-                    float grain = Mathf.PerlinNoise(x * 0.4f + 7f, y * 0.4f + 3f) - 0.5f;
-                    float speck = rng.NextDouble() < 0.012 ? -0.12f : 0f;
-                    float v = 0.95f + blot * 0.07f + fiber * 0.05f + grain * 0.04f + speck;
-                    px[y * W + x] = new Color(v, v, v, 1f);
-                }
-            cardboard.SetPixels(px);
-            cardboard.Apply(true);
-            return cardboard;
-        }
+        /// <summary>Gri tonlu karton/kâğıt dokusu (ortak: CardboardKit); renk çizimde verilir.</summary>
+        static Texture2D Cardboard() => CardboardKit.Texture;
 
         static Texture2D tri;
         /// <summary>Yukarıyı gösteren yumuşak kenarlı beyaz üçgen.</summary>

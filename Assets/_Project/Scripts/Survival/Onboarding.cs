@@ -498,7 +498,7 @@ namespace Antjam.Survival
             float tw = Mathf.Max(main.CalcSize(new GUIContent(text)).x, sub != null ? small.CalcSize(new GUIContent(sub)).x : 0f);
             var r = new Rect(120f, y, tw + 74f, sub != null ? 64f : 42f);
             bool done = since < 1.4f;
-            UIKit.Round(r, done ? new Color(0.12f, 0.35f, 0.14f, 0.88f) : new Color(0.03f, 0.03f, 0.03f, 0.78f), 14);
+            // arka plan yok: yazılar koyu kenarlı, her zeminde okunur
             // simge: hedef halkası ya da tik
             var c = new Vector2(r.x + 26f, r.y + 21f);
             if (done)
@@ -510,11 +510,12 @@ namespace Antjam.Survival
             else
             {
                 float pulse = 0.5f + 0.5f * Mathf.Sin(now * 4f);
+                UIKit.Ring(c, 12.5f + pulse * 2f, new Color(0f, 0f, 0f, 0.6f), 6f);
                 UIKit.Ring(c, 11f + pulse * 2f, new Color(1f, 0.85f, 0.4f, 0.9f), 3f);
                 UIKit.Circle(c, 4f, new Color(1f, 0.85f, 0.4f));
             }
-            UIKit.Print(new Rect(r.x + 48f, r.y + 6f, tw + 20f, 30f), text, main, Color.white, false);
-            if (sub != null) UIKit.Print(new Rect(r.x + 48f, r.y + 36f, tw + 20f, 24f), sub, small, new Color(1f, 1f, 1f, 0.7f), false);
+            OutlinedText(new Rect(r.x + 48f, r.y + 6f, tw + 20f, 30f), text, main, done ? new Color(0.7f, 1f, 0.7f) : Color.white);
+            if (sub != null) OutlinedText(new Rect(r.x + 48f, r.y + 36f, tw + 20f, 24f), sub, small, new Color(1f, 1f, 1f, 0.85f));
 
             if (target != null) DrawMarker(target.transform.position + Vector3.up * 2.6f);
             // (Emir) malzeme turu: toplanmamış her kaynağın üstünde adı ve mesafesi
@@ -523,6 +524,17 @@ namespace Antjam.Survival
                     if (!tourDone[k] && tourTarget[k] != null)
                         DrawMarker(tourTarget[k].Point + Vector3.up * (k == 0 ? 3.2f : 1.4f), TourNames[k], TourColors[k]);
             DrawGiftTalk();
+        }
+
+        static void OutlinedText(Rect r, string s, GUIStyle st, Color c)
+        {
+            var o = new Color(0f, 0f, 0f, 0.85f * c.a);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 0.25f;
+                UIKit.Print(new Rect(r.x + Mathf.Cos(a) * 2f, r.y + Mathf.Sin(a) * 2f, r.width, r.height), s, st, o, false);
+            }
+            UIKit.Print(r, s, st, c, false);
         }
 
         GUIStyle stMain, stSmall, stMarker;

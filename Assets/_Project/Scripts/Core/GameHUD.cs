@@ -35,6 +35,18 @@ namespace Antjam.Core
 
         public void ShowMessage(string text, float seconds) { message = text; messageStart = Time.unscaledTime; messageUntil = messageStart + seconds; }
         public void ShowSubtitle(string text, float seconds) { subtitle = text; subtitleUntil = Time.unscaledTime + seconds; }
+
+        // Kelime + emoji akışı: kelimeler sırayla belirir, her birinin üstünde emojisi zıplar
+        (string word, string emoji)[] emojiLine; float emojiLineStart, emojiLineUntil;
+        readonly Dictionary<string, Texture2D> emojiTex = new Dictionary<string, Texture2D>();
+        const float EmojiLineStep = 0.45f;
+
+        /// <summary>Altyazı yerine akan kelime+emoji dizisi (emoji adları Resources/Antjam/Emoji/emoji_*).</summary>
+        public void ShowEmojiLine((string word, string emoji)[] items, float seconds)
+        {
+            emojiLine = items; emojiLineStart = Time.unscaledTime;
+            emojiLineUntil = emojiLineStart + (items != null ? items.Length * EmojiLineStep : 0f) + seconds;
+        }
         public void TrackLabel(Transform t, string text) { labelTarget = t; labelText = text; }
         public void Flash() { flash = 1f; }
         public void SetFade(float alpha) { fade = Mathf.Clamp01(alpha); }
@@ -184,6 +196,7 @@ namespace Antjam.Core
                 var st = new GUIStyle(UIKit.Center) { fontSize = 32, fontStyle = FontStyle.Italic };
                 UIKit.Shadowed(r, subtitle, st);
             }
+            DrawEmojiLine();
 
             if (labelTarget != null && cam != null && UIKit.WorldToGUI(cam, labelTarget.position + Vector3.up * 0.9f, out Vector2 g))
             {
@@ -704,6 +717,78 @@ namespace Antjam.Core
             }
         }
 
+        // ------------------------------------------------ Kelime + emoji akışı (arka plansız)
+        GUIStyle sEmojiWord;
+
+        void DrawEmojiLine()
+        {
+            if (emojiLine == null || emojiLine.Length == 0) return;
+            float now = Time.unscaledTime;
+            if (now >= emojiLineUntil) { emojiLine = null; return; }
+            float age = now - emojiLineStart;
+            float fadeOut = Mathf.Clamp01((emojiLineUntil - now) / 0.5f);
+
+            if (sEmojiWord == null) sEmojiWord = new GUIStyle(UIKit.Center) { fontSize = 40, fontStyle = FontStyle.Bold, wordWrap = false };
+            int n = emojiLine.Length;
+            const float gap = 44f, emojiSize = 78f, wordY = 950f;
+            var widths = new float[n];
+            float total = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                widths[i] = Mathf.Max(96f, sEmojiWord.CalcSize(new GUIContent(emojiLine[i].word)).x + 10f);
+                total += widths[i] + (i > 0 ? gap : 0f);
+            }
+
+            float x = UIKit.RefW * 0.5f - total * 0.5f;
+            var oldM = GUI.matrix; var oldC = GUI.color;
+            for (int i = 0; i < n; i++)
+            {
+                float w = widths[i];
+                float cx = x + w * 0.5f;
+                x += w + gap;
+                float e = Mathf.Clamp01((age - i * EmojiLineStep) / 0.32f);
+                if (e <= 0f) continue;
+                float a = Mathf.SmoothStep(0f, 1f, e) * fadeOut;
+
+                // emoji: zıplayarak büyür, sonra hafifçe sallanır
+                float pop = Mathf.SmoothStep(0.3f, 1f, e) + Mathf.Sin(e * Mathf.PI) * 0.22f;
+                float s = emojiSize * pop;
+                float bob = Mathf.Sin(age * 2.4f + i * 1.3f) * 4f;
+                var c = new Vector2(cx, wordY - 58f + bob);
+                var tex = EmojiTex(emojiLine[i].emoji);
+                if (tex != null)
+                {
+                    GUI.matrix = oldM;
+                    UIKit.RotateAround(Mathf.Sin(age * 1.8f + i) * 6f, c);
+                    GUI.color = new Color(0f, 0f, 0f, 0.35f * a * oldC.a);
+                    GUI.DrawTexture(new Rect(c.x - s * 0.5f + 3f, c.y - s * 0.5f + 4f, s, s), tex, ScaleMode.ScaleToFit, true);
+                    GUI.color = new Color(oldC.r, oldC.g, oldC.b, oldC.a * a);
+                    GUI.DrawTexture(new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s), tex, ScaleMode.ScaleToFit, true);
+                    GUI.matrix = oldM;
+                    GUI.color = oldC;
+                }
+
+                // kelime: aşağıdan kayarak gelir, koyu kenarlı beyaz
+                float rise = (1f - Mathf.SmoothStep(0f, 1f, e)) * 18f;
+                var wr = new Rect(cx - w * 0.5f - 20f, wordY + rise, w + 40f, 56f);
+                var outline = new Color(0.08f, 0.05f, 0.03f, 0.9f * a);
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = k * Mathf.PI * 0.25f;
+                    UIKit.Print(new Rect(wr.x + Mathf.Cos(ang) * 2.5f, wr.y + Mathf.Sin(ang) * 2.5f, wr.width, wr.height), emojiLine[i].word, sEmojiWord, outline, false);
+                }
+                UIKit.Print(wr, emojiLine[i].word, sEmojiWord, new Color(1f, 1f, 1f, a), false);
+            }
+            GUI.matrix = oldM; GUI.color = oldC;
+        }
+
+        Texture2D EmojiTex(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (emojiTex.TryGetValue(id, out var t) && t != null) return t;
+            return emojiTex[id] = Resources.Load<Texture2D>("Antjam/Emoji/emoji_" + id);
+        }
+
         // ------------------------------------------------ Etkileşim ipucu: tuş + eylem
         static readonly Regex KeyRx = new Regex(@"^\s*\[([^\]]+)\]\s*(.*)$");
 
@@ -719,21 +804,33 @@ namespace Antjam.Core
                 if (k.ToLowerInvariant().Contains("basılı")) { hint = "BASILI TUT"; k = k.Split(' ')[0]; }
                 key = k;
             }
+            // Karton etiket: sarı-beyaz kraft, kahve kenar, mürekkep yazı (takas balonuyla aynı dil)
             float bob = Mathf.Sin(T * 3f) * 3f;
             var st = St(sMid, 0, TextAnchor.MiddleLeft);
             float tw = st.CalcSize(new GUIContent(text)).x;
-            float w = 76 + tw + 40;
+            float kw = Mathf.Max(52f, key.Length > 2 ? key.Length * 16f + 20f : 52f);
+            float w = kw + 24 + tw + 40;
             var r = new Rect(UIKit.RefW * 0.5f - w * 0.5f, 720 + bob, w, 72);
-            UIKit.Round(new Rect(r.x, r.y + 6, r.width, r.height), new Color(0, 0, 0, 0.35f), 36);
-            UIKit.Round(r, new Color(0.04f, 0.04f, 0.04f, 0.88f), 36);
-            UIKit.KeyCap(new Rect(r.x + 12, r.y + 10, 52, 52), key, HoldProgress);
-            UIKit.Print(new Rect(r.x + 80, r.y, tw + 20, r.height), text, st, Color.white, false);
+            var mm = GUI.matrix;
+            UIKit.RotateAround(-1.2f, r.center);
+            CardboardKit.Card(new Rect(r.x + 4, r.y + 9, r.width, r.height), CardboardKit.Shadow, 18);
+            CardboardKit.Card(new Rect(r.x, r.y + 5, r.width, r.height), CardboardKit.KraftDark, 18);
+            CardboardKit.Card(r, Color.Lerp(CardboardKit.Paper, CardboardKit.Yellow, 0.35f), 18);
+            // üst kenarda açık sarı kâğıt şeridi
+            CardboardKit.Card(new Rect(r.x + 6, r.y + 5, r.width - 12, 10), new Color(1f, 1f, 0.95f, 0.55f), 5);
+            UIKit.RoundFrame(r, CardboardKit.KraftDark, 18, 3f);
+            CardboardKit.KeyCap(new Rect(r.x + 12, r.y + 10, kw, 52), key, HoldProgress);
+            UIKit.Print(new Rect(r.x + kw + 28, r.y, tw + 20, r.height), text, st, CardboardKit.Ink, false);
             if (hint != null)
             {
-                var hr = new Rect(r.x + 12, r.y - 30, 120, 24);
-                UIKit.Round(hr, HoldProgress > 0f ? UIKit.KiwiRed : new Color(1, 1, 1, 0.9f), 12);
-                UIKit.Print(hr, hint, St(sTiny, 13, TextAnchor.MiddleCenter), HoldProgress > 0f ? Color.white : Color.black, false);
+                var hr = new Rect(r.x + 12, r.y - 32, 124, 26);
+                bool holding = HoldProgress > 0f;
+                CardboardKit.Card(new Rect(hr.x, hr.y + 3, hr.width, hr.height), CardboardKit.KraftDark, 8);
+                CardboardKit.Card(hr, holding ? CardboardKit.Yellow : CardboardKit.Paper, 8);
+                UIKit.RoundFrame(hr, CardboardKit.KraftDark, 8, 2f);
+                UIKit.Print(hr, hint, St(sTiny, 13, TextAnchor.MiddleCenter), CardboardKit.Ink, false);
             }
+            GUI.matrix = mm;
         }
 
         // ------------------------------------------------ Zıplayan yazılar

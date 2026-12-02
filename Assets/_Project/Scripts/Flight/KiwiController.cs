@@ -550,7 +550,9 @@ namespace Antjam.Flight
             Vector3 v = rb.linearVelocity;
             float targetY = Lake.SurfaceY - 0.08f;
             float vy = Mathf.Lerp(v.y, (targetY - rb.position.y) * 4f, 6f * dt);
-            Vector3 horiz = Vector3.MoveTowards(new Vector3(v.x, 0, v.z), move * swimSpeed, 6f * dt);
+            // Shift: suda da hafifçe hızlan
+            float swim = swimSpeed * (sprintHeld ? 1.4f : 1f);
+            Vector3 horiz = Vector3.MoveTowards(new Vector3(v.x, 0, v.z), move * swim, 6f * dt);
 
             // Space: suda uçamazsın ama ileri atılırsın (sadece yatay; hız birkaç saniyede yüzme hızına döner)
             if (jumpQueued && waterDashTimer <= 0f)
