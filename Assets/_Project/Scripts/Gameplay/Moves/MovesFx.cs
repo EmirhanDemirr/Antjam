@@ -186,7 +186,8 @@ namespace Antjam.Moves
         /// </summary>
         public static void Spray(Vector3 position, Vector3 direction, float spread, Color from, Color to, int count,
                                  float speedMin, float speedMax, float sizeMin, float sizeMax, float lifeMin, float lifeMax,
-                                 float gravity, bool stretch, bool glow = true, Vector3 drift = default, bool chunks = false)
+                                 float gravity, bool stretch, bool glow = true, Vector3 drift = default, bool chunks = false,
+                                 float shapeRadius = -1f)
         {
             var go = new GameObject("Spray");
             go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction.sqrMagnitude > 0.01f ? direction : Vector3.up));
@@ -206,6 +207,7 @@ namespace Antjam.Moves
             var shape = ps.shape;
             if (spread > 1f) { shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = 0.3f; }
             else { shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = Mathf.Lerp(4f, 85f, Mathf.Clamp01(spread)); shape.radius = 0.15f; }
+            if (shapeRadius >= 0f) shape.radius = Mathf.Max(0.001f, shapeRadius);
             var fade = ps.colorOverLifetime; fade.enabled = true;
             var gradient = new Gradient();
             gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
@@ -228,6 +230,19 @@ namespace Antjam.Moves
         }
 
         /// <summary>A piece of debris coming apart.</summary>
+        /// <summary>
+        /// (Emirhan) Gagalama: küçük bir alanı gagalarız — gaga ucundan birkaç minik yuvarlak kırıntı sıçrar ve hemen düşer,
+        /// yanında küçük bir toz puf'u. small: boşa gagalama (daha da az).
+        /// </summary>
+        public static void PeckBits(Vector3 position, Vector3 direction, Color color, bool small = false)
+        {
+            int n = small ? 5 : 9;
+            Spray(position, direction, 0.75f, color, Color.Lerp(color, Color.white, 0.35f), n, 0.8f, small ? 1.6f : 2.4f,
+                  0.02f, small ? 0.04f : 0.06f, 0.25f, 0.5f, 1.4f, false, false, default, false, 0.03f);
+            Spray(position, Vector3.up, 1.2f, new Color(1f, 1f, 1f, 0.35f), new Color(0.85f, 0.85f, 0.85f, 0.2f), small ? 2 : 3,
+                  0.2f, 0.6f, 0.06f, small ? 0.1f : 0.16f, 0.3f, 0.55f, 0f, false, false, default, false, 0.04f);
+        }
+
         public static void Fragments(Vector3 position, Vector3 direction, Color color, float size)
         {
             Spray(position, direction, 2f, color * 0.8f, Color.Lerp(color, Color.white, 0.5f), 22, 4f, 13f,

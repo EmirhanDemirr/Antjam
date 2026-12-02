@@ -121,6 +121,7 @@ namespace Antjam.Flight
             stunDuration = Mathf.Max(seconds, stunTimer);
             stunTimer = stunDuration;
             Stunned?.Invoke(seconds);
+            RaiseHurt(0.7f);
         }
 
         /// <summary>Klavye yerine dışarıdan input (otopilot, test, AI rakip, tutorial demo).</summary>
@@ -162,6 +163,15 @@ namespace Antjam.Flight
         public event Action<float> Launched;
         /// <summary>Başka bir kiwiye çarptı (nokta, hız)</summary>
         public event Action<Vector3, float> Bonked;
+        /// <summary>Kötü bir şey oldu (sert çarpma/düşme, bonk, sersemleme, kanat hasarı): 0..1 şiddet. Görsel geri bildirim için.</summary>
+        public event Action<float> Hurt;
+        float lastHurtTime = -10f;
+        void RaiseHurt(float severity)
+        {
+            if (Time.time - lastHurtTime < 0.25f) return; // aynı çarpışmadan art arda gelmesin
+            lastHurtTime = Time.time;
+            Hurt?.Invoke(Mathf.Clamp01(severity));
+        }
         /// <summary>Space ile güç alındığında (zıplama, kanat çırpma, duvardan sekme, suda atılma):
         /// itkinin dünya yönü ve göreli gücü (≈1 tipik çırpma). Efektler için.</summary>
         public event Action<Vector3, float> Boosted;
@@ -214,6 +224,10 @@ namespace Antjam.Flight
             wingCollider.enabled = false;
 
             visualRoot = transform.Find("Visual");
+            // Hasar alınca kuş anlık beyaz yanar (kötü bir şey olduğu bir bakışta anlaşılsın)
+            var flash = gameObject.AddComponent<Core.HitFlash>();
+            flash.root = visualRoot != null ? visualRoot : transform;
+            Hurt += flash.Flash;
             if (visualRoot != null)
             {
                 visualBaseScale = visualRoot.localScale;
@@ -753,6 +767,7 @@ namespace Antjam.Flight
 
         void Damage(float amount)
         {
+            if (amount > 0.5f) RaiseHurt(Mathf.InverseLerp(0f, 40f, amount) * 0.6f + 0.4f);
             if (Design == null || WingsBroken) return;
             WingHP -= amount;
             if (WingHP <= 0f)
@@ -779,6 +794,7 @@ namespace Antjam.Flight
                 rb.linearVelocity = -v * 0.3f + Vector3.up * Mathf.Min(6f, sp * 0.4f);
                 if (CurrentMode == Mode.Air) Damage(sp * 0.6f);
                 Bonked?.Invoke(c.GetContact(0).point, sp);
+                RaiseHurt(Mathf.InverseLerp(2f, 14f, sp));
                 return;
             }
             float impact = Mathf.Abs(Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal));
@@ -786,6 +802,7 @@ namespace Antjam.Flight
             {
                 Damage((impact - impactDamageThreshold) * impactDamagePerMs);
                 HardImpact?.Invoke(impact);
+                RaiseHurt(Mathf.InverseLerp(impactDamageThreshold, impactDamageThreshold * 3f, impact) * 0.6f + 0.4f);
             }
         }
     }
