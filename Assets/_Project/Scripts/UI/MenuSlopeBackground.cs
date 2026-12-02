@@ -75,6 +75,40 @@ namespace Antjam.UI
                  + Mathf.Max(0f, w - 8f) * 0.06f; // arkaya doğru tepeler yükselir
         }
 
+        /// <summary>(Emir) Dünya noktasının yamaç zemininden yüksekliği (yüzey normali boyunca, m). Negatif = zeminin içinde.</summary>
+        public float HeightAboveGround(Vector3 world)
+        {
+            if (tiles.Count == 0) return 999f;
+            // Bütün parçalar aynı kaydırılır ve gürültü periyodik: ilk parçanın konumu yeterli
+            Vector3 local = transform.InverseTransformPoint(world) - tiles[0].localPosition;
+            float u = Vector3.Dot(local, d), w = local.z;
+            return Vector3.Dot(local, n) - (-clearance + Height(u, w));
+        }
+
+        /// <summary>(Emir) a→b doğrusuna radius'tan yakın ağaçları gizler (sinematikte kiwi/kamera içlerinden geçmesin).</summary>
+        public int HideTreesNear(Vector3 a, Vector3 b, float radius)
+        {
+            int hidden = 0;
+            float len = Vector3.Distance(a, b);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(len));
+            float r2 = radius * radius;
+            foreach (var tile in tiles)
+                foreach (Transform t in tile)
+                {
+                    if (t.name != "Tree" || !t.gameObject.activeSelf) continue;
+                    bool near = false;
+                    foreach (var r in t.GetComponentsInChildren<Renderer>())
+                    {
+                        var bounds = r.bounds;
+                        for (int i = 0; i <= steps && !near; i++)
+                            if (bounds.SqrDistance(Vector3.Lerp(a, b, i / (float)steps)) < r2) near = true;
+                        if (near) break;
+                    }
+                    if (near) { t.gameObject.SetActive(false); hidden++; }
+                }
+            return hidden;
+        }
+
         Vector3 Surface(float u, float w)
         {
             return -n * clearance + d * u + Vector3.forward * w + n * Height(u, w);

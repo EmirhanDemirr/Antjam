@@ -255,6 +255,10 @@ namespace Antjam.UI
             Vector3 pit = PlacePit(kiwi.position, diveDir);
             Vector3 v = diveDir * diveSpeed;
             e = 0f;
+            // (Emir) Dalış yolundaki ve kameranın geçeceği yerdeki ağaçları gizle: içlerinden geçilmesin
+            slope.HideTreesNear(kiwi.position, pit, 4f);
+            slope.HideTreesNear(ct.position, pit, 3.5f);
+            const float pitRadius = 9f; // PlacePit'teki silindir (ölçek 18)
             while (e < diveDuration)
             {
                 e += Time.deltaTime;
@@ -265,10 +269,20 @@ namespace Antjam.UI
 
                 Vector3 want = kiwi.position - v.normalized * 3.2f + Vector3.up * 1.3f;
                 ct.position = Vector3.Lerp(ct.position, want, 1f - Mathf.Exp(-7f * Time.deltaTime));
+                // (Emir) Kamera zeminin içine girmesin
+                float camH = slope.HeightAboveGround(ct.position);
+                if (camH < 0.8f) ct.position += slope.Normal * (0.8f - camH);
                 ct.rotation = Quaternion.Slerp(ct.rotation, Quaternion.LookRotation(kiwi.position + v * 0.4f - ct.position), 9f * Time.deltaTime);
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 70f, 2f * Time.deltaTime);
 
-                fade = Mathf.Clamp01((e - diveDuration * 0.65f) / (diveDuration * 0.35f));
+                // Kararma: zamanla, ama kiwi zemine ya da çukurun ağzına yaklaşınca daha erken — duvar/zemin içi hiç görünmesin
+                float timed = Mathf.Clamp01((e - diveDuration * 0.65f) / (diveDuration * 0.35f));
+                float kiwiH = slope.HeightAboveGround(kiwi.position);
+                float pitDist = Vector3.ProjectOnPlane(toPit, slope.Normal).magnitude;
+                float nearGround = pitDist > pitRadius ? Mathf.InverseLerp(1.4f, 0.3f, kiwiH) : 0f;
+                float nearPit = Mathf.InverseLerp(pitRadius + 8f, pitRadius + 1f, pitDist);
+                fade = Mathf.Max(fade, timed, nearGround, nearPit);
+                if (fade >= 1f) break;
                 if (toPit.magnitude < 2f) break;
                 yield return null;
             }
@@ -370,10 +384,13 @@ namespace Antjam.UI
             GUI.Label(new Rect(r.x + 32, r.y + 90, r.width - 64, r.height - 110),
                 "<b>Amaç</b>\nGirdabın çukurundan, kendi tasarladığın kanatlarla kaç.\n\n" +
                 "<b>Hayatta kal</b>\nAğaç kes (E basılı) → odun · Hurda topla → metal · Sazdan lif çek → kumaş\n" +
+                "Ya da sol tıkla gagala: ağaç 4, saz 2, hurda 2 vuruşta toplanır.\n" +
                 "Kiwilerle takas yap (E). Tezgâhtaki Usta Kiwi malzemeyle kanat yapar.\n\n" +
                 "<b>Yerde</b>\nW/A/S/D yürü · Shift koş · Space zıpla · Koşarken Space: havalan · Fare: bak\n" +
                 "Duvarın yanına zıpla: duvarda koş, Space ile sıçra\n\n" +
                 "<b>Havada</b>\nS/W burun · A/D yatış · Space kanat çırp\nShift kanatları kapat (hızlan, dar yerden geç) · bırak: yukarı fırla\n" +
+                "Fare modu: W itki · S / sağ tık fren-süzül · Sol tık hedef kilitle · F2: klavye moduna geç\n" +
+                "Klavye modu: Q itki · Sağ tık fren-süzül\n" +
                 "Beyaz partiküller yükselen akım, koyu olanlar çöken.\n\n" +
                 "<b>Dikkat</b>\nHer dakika yeni bir kiwi düşer. Havada çarpışırsan BONK!",
                 st);
